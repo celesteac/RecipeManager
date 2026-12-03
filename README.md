@@ -18,3 +18,5 @@ See Features.md for full list
 
 - [Project Initial Design](PROJECT_INITIAL_DESIGN.md)
 - [Time Log](TIME_LOG.md)
+- [Planned Features](Features.md)
+- [Setup: Expo + Supabase + Vercel](docs/SETUP.md)
