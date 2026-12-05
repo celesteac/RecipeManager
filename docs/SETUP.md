@@ -40,15 +40,19 @@ npx supabase login
 npx supabase init            # creates supabase/config.toml (say no to the editor prompts)
 npx supabase link --project-ref YOUR-PROJECT-REF
 npx supabase migration new create_recipes   # writes supabase/migrations/<timestamp>_create_recipes.sql
-npx supabase db push         # applies new migrations to the cloud DB
+npx supabase db push --remote   # applies new migrations to the cloud DB
 ```
 
-The project ref is the `xxxx` in `https://xxxx.supabase.co`. `db push` does not
-need Docker. (Commands like `supabase start` and `db diff` do, which is why we
+Always pass `--remote` (older CLI versions call it `--linked`). Without it,
+newer CLI versions target a local Docker database and fail with
+`ECONNREFUSED 127.0.0.1:54322`.
+
+The project ref is the `xxxx` in `https://xxxx.supabase.co`. `db push --remote`
+does not need Docker. (Commands like `supabase start` and `db diff` do, which is why we
 skip them for now.)
 
 If you already made tables in the dashboard, pull them into a migration first:
-`npx supabase db pull` (this one needs Docker; otherwise copy the SQL by hand
+`npx supabase db pull --remote` (this one needs Docker; otherwise copy the SQL by hand
 from the dashboard's table definitions).
 
 ## 4. Connect Vercel

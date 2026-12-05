@@ -2,9 +2,9 @@
 
 Goal: 30–40 hours total.
 
-**Total hours:** 7
+**Total hours:** 10.5
 
- **Remaining hours:** 23
+ **Remaining hours:** 19.5
 
 | Date  | Hours | Task / Description |
 |-------|-------|--------------------|
@@ -14,18 +14,20 @@ Goal: 30–40 hours total.
 | 11/19 | 0.5   | System design, continued, with advice from Andrew |
 | 11/23 | 2     | Set up supabase and explore tech stack options |
 | 11/30 | 2.5   | Planning features, to-dos, tech stack, and mockups |  
-| / |      |  |
-| / |      |  |
-| / |      |  |
-| / |      |  |
-| / |      |  |
-| / |      |  |
-| / |      |  |
-| / |      |  |
-| / |      |  |
-| / |      |  |
-| / |      |  |
-| / |      |  |
+| 11/30 | 1     | Listening to in class presentations and talking about our projects in a group |  
+| 12/01 | 1     | Investigating React Native with Expo |
+| 12/02 | 0.5   | start building |
+| 12/03 | 0.5   | setting up supabase connection |
+| 12/04 | 0.5   | giving a peer feedback on his project design |
+| / |    |  |
+| / |    |  |
+| / |    |  |
+| / |    |  |
+| / |    |  |
+| / |    |  |
+| / |    |  |
+| / |    |  |
+| / |    |  |
 
 
 
