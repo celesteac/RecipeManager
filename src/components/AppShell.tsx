@@ -1,0 +1,227 @@
+import { usePathname, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { recipeBooks } from '@/data/sampleData';
+import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
+import { HoverLink } from './HoverLink';
+import { Icon, type IconName } from './Icon';
+
+type NavItem = { label: string; href: Href; icon: IconName };
+
+const mainNav: NavItem[] = [
+  { label: 'Recipes', href: '/', icon: 'book' },
+  { label: 'AI chat', href: '/chat', icon: 'chat' },
+  { label: 'Friends', href: '/friends', icon: 'friends' },
+  { label: 'Profile', href: '/profile', icon: 'profile' },
+  { label: 'Settings', href: '/settings', icon: 'settings' },
+];
+
+function isActive(pathname: string, href: Href) {
+  const path = typeof href === 'string' ? href : href.pathname;
+  return path === '/' ? pathname === '/' : pathname.startsWith(path);
+}
+
+/**
+ * Wide screens (desktop web): left sidebar like the "Web" mockups.
+ * Narrow screens (phones, narrow browser windows): bottom tab bar like the "Mobile" mockups.
+ */
+export function AppShell({ children }: { children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE_BREAKPOINT;
+
+  return (
+    <View style={[styles.root, wide && styles.rootWide]}>
+      {wide && <Sidebar />}
+      <View style={styles.content}>{children}</View>
+      {!wide && <BottomTabs />}
+    </View>
+  );
+}
+
+function Sidebar() {
+  const pathname = usePathname();
+  return (
+    <View style={styles.sidebar}>
+      <HoverLink href="/" style={() => styles.brand}>
+          <View style={styles.brandMark}>
+            <Icon name="book" color={colors.surface} />
+          </View>
+          <Text style={styles.brandName}>Recipe Vault</Text>
+        </HoverLink>
+
+      <HoverLink href="/add-recipe"
+          style={({ hovered }) => [styles.addButton, hovered && { backgroundColor: colors.primaryDark }]}
+        >
+          <Icon name="plus" color={colors.surface} />
+          <Text style={styles.addButtonText}>Add recipe</Text>
+        </HoverLink>
+
+      <View accessibilityRole="navigation" aria-label="Main" style={styles.navList}>
+        {mainNav.map((item) => {
+          const on = isActive(pathname, item.href);
+          return (
+            <HoverLink key={item.label} href={item.href}
+                style={({ hovered }) => [
+                  styles.navItem,
+                  hovered && !on && { backgroundColor: colors.hover },
+                  on && styles.navItemOn,
+                ]}
+              >
+                <Icon name={item.icon} color={on ? colors.primaryDark : colors.text} />
+                <Text style={[styles.navText, on && styles.navTextOn]}>{item.label}</Text>
+              </HoverLink>
+          );
+        })}
+      </View>
+
+      <View style={styles.navList}>
+        <Text style={styles.sectionLabel}>Recipe books</Text>
+        {recipeBooks.slice(0, 4).map((book) => {
+          const href = `/book/${book.id}` as Href;
+          const on = isActive(pathname, href);
+          return (
+            <HoverLink key={book.id} href={href}
+                style={({ hovered }) => [
+                  styles.navItem,
+                  styles.navItemSub,
+                  hovered && !on && { backgroundColor: colors.hover },
+                  on && styles.navItemOn,
+                ]}
+              >
+                <Text style={[styles.navSubText, on && styles.navTextOn]} numberOfLines={1}>
+                  {book.name}
+                </Text>
+              </HoverLink>
+          );
+        })}
+        <HoverLink href="/new-book"
+            style={({ hovered }) => [
+              styles.navItem,
+              styles.navItemSub,
+              hovered && { backgroundColor: colors.hover },
+            ]}
+          >
+            <Text style={[styles.navSubText, { color: colors.primary, fontFamily: fonts.semibold }]}>
+              + New book
+            </Text>
+          </HoverLink>
+      </View>
+    </View>
+  );
+}
+
+function BottomTabs() {
+  const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+  const tabs: NavItem[] = [mainNav[0], mainNav[1], { label: 'Add', href: '/add-recipe', icon: 'plus' }, mainNav[2], mainNav[3]];
+
+  return (
+    <View
+      accessibilityRole="navigation"
+      aria-label="Main"
+      style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]}
+    >
+      {tabs.map((tab) => {
+        const on = isActive(pathname, tab.href);
+        const color = on ? colors.primary : colors.textMuted;
+        if (tab.label === 'Add') {
+          return (
+            <HoverLink key={tab.label} href={tab.href} style={() => styles.tab} aria-label="Add recipe">
+                <View style={styles.addTab}>
+                  <Icon name="plus" size={22} color={colors.surface} />
+                </View>
+              </HoverLink>
+          );
+        }
+        return (
+          <HoverLink key={tab.label} href={tab.href} style={() => styles.tab}>
+              <Icon name={tab.icon} size={22} color={color} />
+              <Text style={[styles.tabText, { color }]}>{tab.label}</Text>
+            </HoverLink>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+  rootWide: { flexDirection: 'row' },
+  content: { flex: 1, minWidth: 0 },
+
+  sidebar: {
+    width: 232,
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    backgroundColor: colors.surface,
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+    gap: 20,
+  },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 },
+  brandMark: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandName: { fontFamily: fonts.headingBold, fontSize: 18, color: colors.text },
+  addButton: {
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  addButtonText: { color: colors.surface, fontFamily: fonts.semibold, fontSize: 14 },
+  navList: { gap: 2 },
+  navItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  navItemSub: { minHeight: 34 },
+  navItemOn: { backgroundColor: colors.primaryTint },
+  navText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
+  navTextOn: { fontFamily: fonts.semibold, color: colors.primaryDark },
+  navSubText: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSoft },
+  sectionLabel: {
+    paddingHorizontal: 12,
+    paddingBottom: 4,
+    fontFamily: fonts.bold,
+    fontSize: 11,
+    letterSpacing: 0.66,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+  },
+
+  tabBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingTop: 8,
+    paddingHorizontal: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  tab: { minWidth: 56, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  tabText: { fontFamily: fonts.semibold, fontSize: 11 },
+  addTab: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

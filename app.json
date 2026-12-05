@@ -22,6 +22,14 @@
       "favicon": "./assets/favicon.png",
       "output": "single",
       "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font"
+    ],
+    "scheme": "recipemanager",
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }

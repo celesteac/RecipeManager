@@ -2,9 +2,9 @@
 
 Goal: 30–40 hours total.
 
-**Total hours:** 10.5
+**Total hours:** 12.5
 
- **Remaining hours:** 19.5
+ **Remaining hours:** 17.5
 
 | Date  | Hours | Task / Description |
 |-------|-------|--------------------|
@@ -19,6 +19,7 @@ Goal: 30–40 hours total.
 | 12/02 | 0.5   | start building |
 | 12/03 | 0.5   | setting up supabase connection |
 | 12/04 | 0.5   | giving a peer feedback on his project design |
+| 12/04 | 2.5   | completely setup supabase, vercel, aws domain name, and deploy webpage live |
 | / |    |  |
 | / |    |  |
 | / |    |  |
