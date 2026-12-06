@@ -1,4 +1,4 @@
-# Recipe Project
+# Happy Recipes
 
 CS 452 (Database Modeling Concepts) final project: a recipe sharing app.
 
