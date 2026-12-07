@@ -1,6 +1,6 @@
 import { usePathname, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { recipeBooks } from '@/data/sampleData';
@@ -45,10 +45,12 @@ function Sidebar() {
   return (
     <View style={styles.sidebar}>
       <HoverLink href="/" style={() => styles.brand}>
-          <View style={styles.brandMark}>
-            <Icon name="book" color={colors.surface} />
-          </View>
-          <Text style={styles.brandName}>Happy Recipes</Text>
+          <Image
+            source={require('../../assets/logo.png')}
+            style={styles.brandLogo}
+            resizeMode="contain"
+            accessibilityLabel="Happy Recipes"
+          />
         </HoverLink>
 
       <HoverLink href="/add-recipe"
@@ -161,15 +163,8 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 },
-  brandMark: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandName: { fontFamily: fonts.headingBold, fontSize: 18, color: colors.text },
+  // logo.png is 600x122; keep that ratio.
+  brandLogo: { width: 184, height: 37 },
   addButton: {
     height: 44,
     borderRadius: 10,
