@@ -1,12 +1,13 @@
 import { usePathname, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { recipeBooks } from '@/data/sampleData';
 import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
 import { HoverLink } from './HoverLink';
 import { Icon, type IconName } from './Icon';
+import { Logo } from './Logo';
 
 type NavItem = { label: string; href: Href; icon: IconName };
 
@@ -45,12 +46,7 @@ function Sidebar() {
   return (
     <View style={styles.sidebar}>
       <HoverLink href="/" style={() => styles.brand}>
-          <Image
-            source={require('../../assets/logo.png')}
-            style={styles.brandLogo}
-            resizeMode="contain"
-            accessibilityLabel="Happy Recipes"
-          />
+          <Logo width={184} />
         </HoverLink>
 
       <HoverLink href="/add-recipe"
@@ -163,8 +159,6 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 },
-  // logo.png is 600x122; keep that ratio.
-  brandLogo: { width: 184, height: 37 },
   addButton: {
     height: 44,
     borderRadius: 10,
