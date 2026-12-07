@@ -7,6 +7,7 @@ import { recipeBooks } from '@/data/sampleData';
 import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
 import { HoverLink } from './HoverLink';
 import { Icon, type IconName } from './Icon';
+import { Logo } from './Logo';
 
 type NavItem = { label: string; href: Href; icon: IconName };
 
@@ -45,10 +46,7 @@ function Sidebar() {
   return (
     <View style={styles.sidebar}>
       <HoverLink href="/" style={() => styles.brand}>
-          <View style={styles.brandMark}>
-            <Icon name="book" color={colors.surface} />
-          </View>
-          <Text style={styles.brandName}>Happy Recipes</Text>
+          <Logo width={184} />
         </HoverLink>
 
       <HoverLink href="/add-recipe"
@@ -161,15 +159,6 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 },
-  brandMark: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandName: { fontFamily: fonts.headingBold, fontSize: 18, color: colors.text },
   addButton: {
     height: 44,
     borderRadius: 10,
