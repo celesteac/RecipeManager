@@ -48,7 +48,7 @@ function Sidebar() {
           <View style={styles.brandMark}>
             <Icon name="book" color={colors.surface} />
           </View>
-          <Text style={styles.brandName}>Recipe Vault</Text>
+          <Text style={styles.brandName}>Happy Recipes</Text>
         </HoverLink>
 
       <HoverLink href="/add-recipe"
