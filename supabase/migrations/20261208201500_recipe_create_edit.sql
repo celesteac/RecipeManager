@@ -3,7 +3,8 @@
 --   1. recipes_after_insert trigger: every new recipe gets its owner's
 --      recipe_metadata row, so it shows up on the home page.
 --   2. save_recipe(): create or update a recipe, its ingredients, the
---      owner's tags and its cover image in ONE transaction.
+--      owner's tags, its cover image and which of the owner's collection
+--      books it is in, in ONE transaction.
 --   3. recipe-images Storage bucket with row level security.
 --   5. New recipes default to visibility 'friends'.
 --   4. recipe_ingredients.section: optional subheading such as "Sauce",
@@ -103,7 +104,7 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
--- 2. save_recipe(recipe, ingredients, tag_ids) -> recipe id
+-- 2. save_recipe(recipe, ingredients, tag_ids, book_ids) -> recipe id
 --
 -- recipe:      {"id": null | uuid, "title": ..., "description": ...,
 --               "visibility": ..., "source_url": ..., "prep_minutes": ...,
@@ -116,6 +117,10 @@ $$;
 -- ingredients: [{"section": null | "Sauce", "quantity": 1.5, "unit": "cup",
 --                "name": "flour", "note": "sifted"}, ...]  in display order
 -- tag_ids:     the signed-in user's tags for this recipe (replaces them)
+-- book_ids:    the signed-in user's collection books this recipe should be
+--              in (replaces its membership in their books); null = leave
+--              book membership alone. Smart books are rejected by the
+--              existing check_book_is_collection trigger.
 --
 -- security invoker: every statement runs as the caller, so the RLS
 -- policies on recipes, recipe_ingredients, recipe_tags and
@@ -123,7 +128,12 @@ $$;
 -- single transaction, so if any statement fails (a blank ingredient
 -- name, someone else's recipe id, a tag you can't use) nothing is saved.
 -- ---------------------------------------------------------------------
-create function public.save_recipe(recipe jsonb, ingredients jsonb default '[]', tag_ids uuid[] default '{}')
+create function public.save_recipe(
+  recipe      jsonb,
+  ingredients jsonb  default '[]',
+  tag_ids     uuid[] default '{}',
+  book_ids    uuid[] default null
+)
 returns uuid
 language plpgsql
 security invoker
@@ -216,11 +226,25 @@ begin
     end if;
   end if;
 
+  -- Collections: RLS on recipe_book_recipes only shows and changes rows in
+  -- my own books, so this never touches anyone else's books.
+  if book_ids is not null then
+    delete from public.recipe_book_recipes
+    where recipe_id = rid and book_id <> all (book_ids);
+
+    insert into public.recipe_book_recipes (book_id, recipe_id, position)
+    select b.book_id, rid,
+           coalesce((select max(x.position) + 1 from public.recipe_book_recipes x
+                     where x.book_id = b.book_id), 0)
+    from unnest(book_ids) as b(book_id)
+    on conflict (book_id, recipe_id) do nothing;
+  end if;
+
   return rid;
 end;
 $$;
-revoke execute on function public.save_recipe(jsonb, jsonb, uuid[]) from public, anon;
-grant execute on function public.save_recipe(jsonb, jsonb, uuid[]) to authenticated;
+revoke execute on function public.save_recipe(jsonb, jsonb, uuid[], uuid[]) from public, anon;
+grant execute on function public.save_recipe(jsonb, jsonb, uuid[], uuid[]) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 3. recipe-images Storage bucket
