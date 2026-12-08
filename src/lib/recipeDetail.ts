@@ -2,9 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from './auth';
 import type { Visibility } from './recipes';
+import { signedImageUrls } from './images';
 import { supabase } from './supabase';
 
 export type Ingredient = {
+  /** Subheading this ingredient sits under, e.g. "Sauce". Null = no group. */
+  section?: string | null;
   quantity: number | null;
   unit: string | null;
   name: string;
@@ -29,6 +32,8 @@ export type RecipeDetail = {
   ownerId: string;
   ownerName: string | null;
   ingredients: Ingredient[];
+  /** Signed URL for the cover photo, if it has one. */
+  coverUrl: string | null;
   /** The signed-in user's own metadata. Null when the recipe isn't in their collection. */
   mine: { favorite: boolean; fromKitchenOf: string | null; tags: string[] } | null;
 };
@@ -50,6 +55,7 @@ type RecipeRow = {
   owner_id: string;
   profiles: { display_name: string | null } | null;
   recipe_ingredients: (Ingredient & { position: number })[];
+  recipe_images: { role: string; images: { storage_path: string } | null }[];
 };
 
 type MetaRow = {
@@ -82,7 +88,7 @@ export function useRecipe(id: string | undefined) {
       supabase
         .from('recipes')
         .select(
-          'id, title, description, visibility, source_url, prep_minutes, cook_minutes, total_minutes, servings, materials, instructions, notes, nutrition, owner_id, profiles!recipes_owner_id_fkey(display_name), recipe_ingredients(position, quantity, unit, name, note)',
+          'id, title, description, visibility, source_url, prep_minutes, cook_minutes, total_minutes, servings, materials, instructions, notes, nutrition, owner_id, profiles!recipes_owner_id_fkey(display_name), recipe_ingredients(position, section, quantity, unit, name, note), recipe_images(role, images(storage_path))',
         )
         .eq('id', id)
         .maybeSingle<RecipeRow>(),
@@ -104,6 +110,8 @@ export function useRecipe(id: string | undefined) {
     } else {
       const r = recipeRes.data;
       const m = metaRes.data;
+      const coverPath = r.recipe_images.find((ri) => ri.role === 'cover')?.images?.storage_path;
+      const coverUrl = coverPath ? (await signedImageUrls([coverPath]))[coverPath] ?? null : null;
       setError(null);
       setRecipe({
         id: r.id,
@@ -123,7 +131,8 @@ export function useRecipe(id: string | undefined) {
         ownerName: r.profiles?.display_name ?? null,
         ingredients: [...r.recipe_ingredients]
           .sort((a, b) => a.position - b.position)
-          .map(({ quantity, unit, name, note }) => ({ quantity, unit, name, note })),
+          .map(({ section, quantity, unit, name, note }) => ({ section, quantity, unit, name, note })),
+        coverUrl,
         mine: m
           ? {
               favorite: m.is_favorite,

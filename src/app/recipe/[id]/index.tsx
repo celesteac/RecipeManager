@@ -1,12 +1,13 @@
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Tag } from '@/components/RecipeCards';
 import { Breadcrumb, Button, Page, Section, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useLibrary } from '@/lib/library';
+import { deleteRecipe } from '@/lib/recipeForm';
 import { cloneRecipe, formatIngredient, instructionSteps, useRecipe } from '@/lib/recipeDetail';
 import { colors, fonts } from '@/theme';
 
@@ -19,6 +20,8 @@ export default function RecipeScreen() {
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [toast, setToast] = useState('');
   const [copying, setCopying] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const library = useLibrary();
   const book = bookId === 'all' ? { id: 'all', name: 'All recipes' } : bookId ? library.findBook(bookId) : undefined;
@@ -80,11 +83,30 @@ export default function RecipeScreen() {
     }
   };
 
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await deleteRecipe(recipe.id);
+      await library.reload();
+      router.replace((book ? `/book/${book.id}` : '/') as Href);
+    } catch (e) {
+      setToast(`Couldn’t delete it: ${(e as Error).message}`);
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
+
   const left = (
     <View style={[styles.col, wide && { flex: 1 }]}>
       <View style={styles.cover}>
-        <Icon name="book" size={26} color={colors.textMuted} />
-        <Text style={styles.coverText}>Cover photo</Text>
+        {recipe.coverUrl ? (
+          <Image source={{ uri: recipe.coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={`Photo of ${recipe.title}`} />
+        ) : (
+          <>
+            <Icon name="book" size={26} color={colors.textMuted} />
+            <Text style={styles.coverText}>{isOwner ? 'Add a cover photo with Edit' : 'No photo'}</Text>
+          </>
+        )}
       </View>
       {stats.length > 0 && (
         <View style={styles.stats}>
@@ -106,9 +128,15 @@ export default function RecipeScreen() {
           <View>
             {recipe.ingredients.map((ing, i) => {
               const on = checked.has(i);
+              const newGroup = (ing.section ?? null) !== (i > 0 ? recipe.ingredients[i - 1].section ?? null : null);
               return (
+                <View key={i}>
+                {newGroup && ing.section ? (
+                  <Text role="heading" aria-level={3} style={[styles.groupTitle, i > 0 && { marginTop: 10 }]}>
+                    {ing.section}
+                  </Text>
+                ) : null}
                 <Pressable
-                  key={i}
                   role="checkbox"
                   aria-checked={on}
                   onPress={() => toggleIngredient(i)}
@@ -119,6 +147,7 @@ export default function RecipeScreen() {
                   </View>
                   <Text style={[styles.body, on && styles.struck]}>{formatIngredient(ing)}</Text>
                 </Pressable>
+                </View>
               );
             })}
           </View>
@@ -213,11 +242,22 @@ export default function RecipeScreen() {
               }}
             />
           )}
+          {isOwner && <Button label="Edit" icon="edit" href={`/recipe/${recipe.id}/edit` as Href} />}
           {!isOwner && <Button label={copying ? 'Copying…' : 'Copy'} icon="copy" onPress={copy} disabled={copying} />}
           <Button label="Share" icon="share" onPress={async () => setToast(await shareLink(`/recipe/${recipe.id}`, recipe.title))} />
           {canPrint && <Button label="Export PDF" icon="printer" onPress={printPage} />}
+          {isOwner && !confirmDelete && <Button label="Delete" icon="trash" onPress={() => setConfirmDelete(true)} />}
         </View>
       </View>
+      {confirmDelete && (
+        <View style={styles.confirm} role="alert">
+          <Text style={[styles.body, { flex: 1, minWidth: 200 }]}>
+            Delete “{recipe.title}”? This removes it for everyone it’s shared with and from all recipe books. It can’t be undone.
+          </Text>
+          <Button label="Keep it" small onPress={() => setConfirmDelete(false)} disabled={deleting} />
+          <Button label={deleting ? 'Deleting…' : 'Delete recipe'} small primary icon="trash" onPress={remove} disabled={deleting} />
+        </View>
+      )}
       {toast ? <Text style={styles.toast}>{toast}</Text> : null}
       {error ? <Text style={styles.toast}>{error}</Text> : null}
 
@@ -253,7 +293,18 @@ const styles = StyleSheet.create({
 
   columns: { gap: 20 },
   col: { gap: 16, minWidth: 0 },
+  confirm: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#F6E0DC',
+  },
+  groupTitle: { fontFamily: fonts.headingSemibold, fontSize: 15, color: colors.primaryDark, paddingVertical: 4 },
   cover: {
+    overflow: 'hidden',
     height: 260,
     borderRadius: 14,
     backgroundColor: colors.placeholder,
