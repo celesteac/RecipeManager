@@ -8,15 +8,14 @@ import { useMyProfile } from '@/lib/profile';
 import { useLibrary } from '@/lib/library';
 import { colors, fonts } from '@/theme';
 
-/** Your own profile: who you are, your recipe books, and the recipes you've made public. */
+/** Your own profile: who you are, your recipe books, and your recipes. */
 export default function ProfileScreen() {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const phone = width < 600;
   const { profile, friendCount, loading, error, save } = useMyProfile();
-  const { recipes, books: allBooks } = useLibrary();
-  // Only books you made, not the built-in sample books.
-  const books = allBooks.filter((b) => b.source === 'saved');
+  // Same books and counts as the home page and sidebar.
+  const { recipes, books } = useLibrary();
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
@@ -25,15 +24,20 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [tagFilter, setTagFilter] = useState('All');
 
-  const publicRecipes = useMemo(
-    () => recipes.filter((r) => r.visibility === 'public' && r.ownerId === user?.id),
-    [recipes, user?.id],
-  );
+  // Recipes you own (not ones you saved from someone else).
+  const myRecipes = useMemo(() => recipes.filter((r) => r.ownerId === user?.id), [recipes, user?.id]);
+  const publicCount = myRecipes.filter((r) => r.visibility === 'public').length;
+  // "Public" first, then your tags, so you can preview what visitors will see.
   const tagOptions = useMemo(
-    () => ['All', ...Array.from(new Set(publicRecipes.flatMap((r) => r.tags))).sort()],
-    [publicRecipes],
+    () => ['All', ...(publicCount ? ['Public'] : []), ...Array.from(new Set(myRecipes.flatMap((r) => r.tags))).sort()],
+    [myRecipes, publicCount],
   );
-  const shownRecipes = tagFilter === 'All' ? publicRecipes : publicRecipes.filter((r) => r.tags.includes(tagFilter));
+  const shownRecipes =
+    tagFilter === 'All'
+      ? myRecipes
+      : tagFilter === 'Public'
+      ? myRecipes.filter((r) => r.visibility === 'public')
+      : myRecipes.filter((r) => r.tags.includes(tagFilter));
 
   const displayName = profile?.displayName || user?.email?.split('@')[0] || 'You';
   const joined = profile
@@ -88,7 +92,8 @@ export default function ProfileScreen() {
             </>
           )}
           <View style={styles.stats}>
-            <Stat value={publicRecipes.length} label="Public recipes" />
+            <Stat value={myRecipes.length} label="Recipes" />
+            <Stat value={publicCount} label="Public" />
             <Stat value={books.length} label="Recipe books" />
             <Stat value={friendCount} label="Friends" />
           </View>
@@ -111,7 +116,7 @@ export default function ProfileScreen() {
         Recipe books
       </Text>
       {books.length === 0 ? (
-        <Text style={styles.muted}>You haven’t made any recipe books yet.</Text>
+        <Text style={styles.muted}>No recipe books with recipes in them yet.</Text>
       ) : (
         <Grid minItemWidth={220} gap={phone ? 12 : 16} columns={phone ? 2 : undefined}>
           {books.map((b) => (
@@ -122,24 +127,22 @@ export default function ProfileScreen() {
 
       <View style={styles.sectionRow}>
         <Text role="heading" aria-level={2} style={styles.h2}>
-          Public recipes
+          My recipes
         </Text>
         {tagOptions.length > 1 && (
           <View style={styles.chips}>
-            {tagOptions.slice(0, 6).map((t) => (
+            {tagOptions.slice(0, 8).map((t) => (
               <Chip key={t} label={t} selected={tagFilter === t} onPress={() => setTagFilter(t)} />
             ))}
           </View>
         )}
       </View>
-      {publicRecipes.length === 0 ? (
-        <Text style={styles.muted}>
-          None yet. Recipes you set to Public show up here for friends and visitors.
-        </Text>
+      {myRecipes.length === 0 ? (
+        <Text style={styles.muted}>You haven’t added any recipes yet.</Text>
       ) : (
         <Grid minItemWidth={phone ? 150 : 200} gap={16}>
           {shownRecipes.map((r) => (
-            <RecipeCard key={r.id} recipe={r} showTime={false} />
+            <RecipeCard key={r.id} recipe={r} />
           ))}
         </Grid>
       )}

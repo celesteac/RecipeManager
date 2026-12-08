@@ -82,7 +82,7 @@ export function useRecipe(id: string | undefined) {
       supabase
         .from('recipes')
         .select(
-          'id, title, description, visibility, source_url, prep_minutes, cook_minutes, total_minutes, servings, materials, instructions, notes, nutrition, owner_id, profiles(display_name), recipe_ingredients(position, quantity, unit, name, note)',
+          'id, title, description, visibility, source_url, prep_minutes, cook_minutes, total_minutes, servings, materials, instructions, notes, nutrition, owner_id, profiles!recipes_owner_id_fkey(display_name), recipe_ingredients(position, quantity, unit, name, note)',
         )
         .eq('id', id)
         .maybeSingle<RecipeRow>(),
