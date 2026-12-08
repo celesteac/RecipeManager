@@ -10,14 +10,31 @@ export type RecipeSummary = {
   totalMinutes: number | null;
   tags: string[];
   favorite: boolean;
+  servings: string | null;
+  fromKitchenOf: string | null;
+  visibility: Visibility;
+  ownerId: string;
+  /** When the signed-in user saved it (ISO string). */
+  savedAt: string;
 };
+
+export type Visibility = 'private' | 'friends' | 'public';
 
 // Row shape returned by the select below. recipe_metadata is the signed-in
 // user's link to a recipe (favorite flag, saved time), and recipe_tags hangs
 // off it, so one request gets the recipe, its favorite flag and its tags.
 type Row = {
   is_favorite: boolean;
-  recipes: { id: string; title: string; total_minutes: number | null } | null;
+  from_kitchen_of: string | null;
+  saved_at: string;
+  recipes: {
+    id: string;
+    title: string;
+    total_minutes: number | null;
+    servings: string | null;
+    visibility: Visibility;
+    owner_id: string;
+  } | null;
   recipe_tags: { tags: { name: string } | null }[];
 };
 
@@ -41,7 +58,9 @@ export function useMyRecipes() {
     setLoading(true);
     const { data, error } = await supabase
       .from('recipe_metadata')
-      .select('is_favorite, recipes(id, title, total_minutes), recipe_tags(tags(name))')
+      .select(
+        'is_favorite, from_kitchen_of, saved_at, recipes(id, title, total_minutes, servings, visibility, owner_id), recipe_tags(tags(name))',
+      )
       .eq('user_id', user.id)
       .order('saved_at', { ascending: false })
       .returns<Row[]>();
@@ -58,6 +77,11 @@ export function useMyRecipes() {
             title: row.recipes!.title,
             totalMinutes: row.recipes!.total_minutes,
             favorite: row.is_favorite,
+            servings: row.recipes!.servings,
+            fromKitchenOf: row.from_kitchen_of,
+            visibility: row.recipes!.visibility,
+            ownerId: row.recipes!.owner_id,
+            savedAt: row.saved_at,
             tags: row.recipe_tags.map((rt) => rt.tags?.name).filter((n): n is string => !!n),
           })),
       );

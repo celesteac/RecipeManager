@@ -1,13 +1,22 @@
-// Sample data for the Recipes landing page until the Supabase tables exist.
-// The shapes loosely follow the draft ERD (recipe books are saved filters over
-// a user's recipes). Swap these for Supabase queries once the migration lands.
+// Built-in sample recipe books: saved filters over your own recipes. Their
+// counts are worked out from your real recipes (see src/lib/library.tsx), and a
+// sample book only shows up once at least one of your recipes matches it.
 
 export type RecipeBook = {
   id: string;
   name: string;
-  recipeCount: number;
   /** Short description of the book's saved filter, shown under the name. */
   filterSummary: string;
+  /** The saved filter. Every rule must match (a "match all" filter). */
+  filter: BookFilter;
+};
+
+/** A recipe book's saved filter rules. Every rule that is set must match. */
+export type BookFilter = {
+  tag?: string;
+  maxMinutes?: number;
+  fromKitchenOf?: string;
+  favorite?: boolean;
 };
 
 export type Recipe = {
@@ -34,14 +43,14 @@ export const quickFilters = [
 export type QuickFilter = (typeof quickFilters)[number];
 
 export const recipeBooks: RecipeBook[] = [
-  { id: 'weeknight-dinners', name: 'Weeknight Dinners', recipeCount: 24, filterSummary: 'dinner · ≤ 30 min' },
-  { id: 'grandmas-kitchen', name: "Grandma's Kitchen", recipeCount: 18, filterSummary: 'from the kitchen of: Grandma' },
-  { id: 'holiday', name: 'Holiday', recipeCount: 12, filterSummary: 'holiday' },
-  { id: 'meal-prep', name: 'Meal Prep', recipeCount: 9, filterSummary: 'meal prep' },
-  { id: 'desserts', name: 'Desserts', recipeCount: 15, filterSummary: 'dessert' },
-  { id: 'favorites', name: 'Favorites', recipeCount: 31, filterSummary: 'favorite' },
-  { id: 'soups', name: 'Soups', recipeCount: 8, filterSummary: 'soup' },
-  { id: 'breakfast', name: 'Breakfast', recipeCount: 7, filterSummary: 'breakfast' },
+  { id: 'weeknight-dinners', name: 'Weeknight Dinners', filterSummary: 'dinner · ≤ 30 min', filter: { tag: 'dinner', maxMinutes: 30 } },
+  { id: 'grandmas-kitchen', name: "Grandma's Kitchen", filterSummary: 'from the kitchen of: Grandma', filter: { fromKitchenOf: 'Grandma' } },
+  { id: 'holiday', name: 'Holiday', filterSummary: 'holiday', filter: { tag: 'holiday' } },
+  { id: 'meal-prep', name: 'Meal Prep', filterSummary: 'meal prep', filter: { tag: 'meal prep' } },
+  { id: 'desserts', name: 'Desserts', filterSummary: 'dessert', filter: { tag: 'dessert' } },
+  { id: 'favorites', name: 'Favorites', filterSummary: 'favorite', filter: { favorite: true } },
+  { id: 'soups', name: 'Soups', filterSummary: 'soup', filter: { tag: 'soup' } },
+  { id: 'breakfast', name: 'Breakfast', filterSummary: 'breakfast', filter: { tag: 'breakfast' } },
 ];
 
 /** Most recently added first. */
@@ -66,4 +75,26 @@ export function matchesQuickFilter(
     default:
       return recipe.tags.some((t) => t.toLowerCase() === filter.toLowerCase());
   }
+}
+
+/** The readable rules of a book's filter, for the filter bar on the book page. */
+export function describeFilter(f: BookFilter): string[] {
+  const rules: string[] = [];
+  if (f.tag) rules.push(`tag includes ${f.tag}`);
+  if (f.maxMinutes != null) rules.push(`total time ≤ ${f.maxMinutes} min`);
+  if (f.fromKitchenOf) rules.push(`from the kitchen of ${f.fromKitchenOf}`);
+  if (f.favorite) rules.push('is a favorite');
+  return rules;
+}
+
+/** Does a recipe pass every rule of a book's filter? Text compares case-insensitively. */
+export function matchesBookFilter(
+  recipe: { tags: string[]; totalMinutes: number | null; fromKitchenOf: string | null; favorite: boolean },
+  f: BookFilter,
+): boolean {
+  if (f.tag && !recipe.tags.some((t) => t.toLowerCase() === f.tag!.toLowerCase())) return false;
+  if (f.maxMinutes != null && (recipe.totalMinutes == null || recipe.totalMinutes > f.maxMinutes)) return false;
+  if (f.fromKitchenOf && recipe.fromKitchenOf?.toLowerCase() !== f.fromKitchenOf.toLowerCase()) return false;
+  if (f.favorite && !recipe.favorite) return false;
+  return true;
 }

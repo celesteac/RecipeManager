@@ -13,7 +13,9 @@ export const colors = {
   primary: '#4F6142', // dark sage (logo)
   primaryDark: '#3F4E35',
   primaryTint: '#E3EAD9',
-  sage: '#8FA67E', // sage (logo),
+  sage: '#8FA67E', // sage (logo): recipe card bottoms
+  onPrimaryMuted: '#DDE5D4', // secondary text on dark sage
+  heart: '#B3261E', // favorite hearts
   hover: '#EFE8D6',
   placeholder: '#EAE2CD',
   tagBg: '#F3E6C6',

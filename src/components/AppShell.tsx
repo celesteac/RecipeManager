@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { recipeBooks } from '@/data/sampleData';
+import { useLibrary } from '@/lib/library';
 import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
 import { HoverLink } from './HoverLink';
 import { Icon, type IconName } from './Icon';
@@ -43,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function Sidebar() {
   const pathname = usePathname();
+  const { books } = useLibrary();
   return (
     <View style={styles.sidebar}>
       <HoverLink href="/" style={() => styles.brand}>
@@ -76,7 +77,8 @@ function Sidebar() {
 
       <View style={styles.navList}>
         <Text style={styles.sectionLabel}>Recipe books</Text>
-        {recipeBooks.slice(0, 4).map((book) => {
+        {books.length === 0 && <Text style={[styles.navSubText, styles.emptyBooks]}>No books with recipes yet</Text>}
+        {books.map((book) => {
           const href = `/book/${book.id}` as Href;
           const on = isActive(pathname, href);
           return (
@@ -182,6 +184,7 @@ const styles = StyleSheet.create({
   navItemOn: { backgroundColor: colors.primaryTint },
   navText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
   navTextOn: { fontFamily: fonts.semibold, color: colors.primaryDark },
+  emptyBooks: { paddingHorizontal: 12, paddingVertical: 6, color: colors.textMuted },
   navSubText: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSoft },
   sectionLabel: {
     paddingHorizontal: 12,
