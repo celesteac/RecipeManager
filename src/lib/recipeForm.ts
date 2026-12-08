@@ -40,8 +40,6 @@ export type RecipeDraft = {
   nutrition: Record<string, unknown> | null;
   ingredients: IngredientDraft[];
   tagIds: string[];
-  /** Your collection books (recipe_books with kind 'collection') it's in. */
-  bookIds: string[];
   cover: CoverDraft | null;
   /** True when the cover changed and save_recipe must update recipe_images. */
   coverChanged: boolean;
@@ -102,7 +100,6 @@ export function emptyDraft(fromKitchenOf = ''): RecipeDraft {
     nutrition: null,
     ingredients: [blankIngredient(), blankIngredient(), blankIngredient()],
     tagIds: [],
-    bookIds: [],
     cover: null,
     coverChanged: false,
   };
@@ -275,7 +272,6 @@ type EditRow = {
   nutrition: Record<string, unknown> | null;
   recipe_ingredients: (IngredientRow & { position: number })[];
   recipe_images: { role: string; images: { id: string; storage_path: string } | null }[];
-  recipe_book_recipes: { book_id: string }[];
 };
 
 /** A recipe you own, as a form draft. Null if it isn't found or isn't yours. */
@@ -284,7 +280,7 @@ export async function loadDraft(id: string, userId: string): Promise<RecipeDraft
     supabase
       .from('recipes')
       .select(
-        'id, owner_id, title, description, visibility, source_url, prep_minutes, cook_minutes, total_minutes, servings, materials, instructions, notes, nutrition, recipe_ingredients(position, section, quantity, unit, name, note), recipe_images(role, images(id, storage_path)), recipe_book_recipes(book_id)',
+        'id, owner_id, title, description, visibility, source_url, prep_minutes, cook_minutes, total_minutes, servings, materials, instructions, notes, nutrition, recipe_ingredients(position, section, quantity, unit, name, note), recipe_images(role, images(id, storage_path))',
       )
       .eq('id', id)
       .maybeSingle<EditRow>(),
@@ -321,7 +317,6 @@ export async function loadDraft(id: string, userId: string): Promise<RecipeDraft
     nutrition: row.nutrition,
     ingredients: ings.length ? rowsToDraft(ings) : [blankIngredient()],
     tagIds: (m.data?.recipe_tags ?? []).map((t) => t.tag_id),
-    bookIds: row.recipe_book_recipes.map((b) => b.book_id),
     cover: coverImage
       ? { kind: 'stored', imageId: coverImage.id, previewUrl: urls[coverImage.storage_path] ?? null }
       : null,
@@ -371,12 +366,7 @@ export async function saveDraft(d: RecipeDraft, userId: string): Promise<string>
 
   const ingredients = draftToRows(d.ingredients);
 
-  const { data, error } = await supabase.rpc('save_recipe', {
-    recipe,
-    ingredients,
-    tag_ids: d.tagIds,
-    book_ids: d.bookIds,
-  });
+  const { data, error } = await supabase.rpc('save_recipe', { recipe, ingredients, tag_ids: d.tagIds });
   if (error) throw new Error(error.message);
   return data as string;
 }
@@ -460,15 +450,4 @@ export async function importFromUrl(url: string, d: RecipeDraft): Promise<{ draf
     },
     summary: `Imported ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}. Check them below, then save.`,
   };
-}
-
-/** Make an empty collection book. Returns its id. */
-export async function createCollection(name: string, userId: string): Promise<string> {
-  const { data, error } = await supabase
-    .from('recipe_books')
-    .insert({ owner_id: userId, name: name.trim(), kind: 'collection' })
-    .select('id')
-    .single();
-  if (error) throw new Error(error.message);
-  return data.id as string;
 }

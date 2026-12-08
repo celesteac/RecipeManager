@@ -8,7 +8,6 @@ import { instructionSteps } from '@/lib/recipeDetail';
 import {
   blankHeading,
   blankIngredient,
-  createCollection,
   importFromUrl,
   pickCoverPhoto,
   saveDraft,
@@ -47,8 +46,6 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
   const [importing, setImporting] = useState(false);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [newTag, setNewTag] = useState<string | null>(null);
-  const [newBook, setNewBook] = useState<string | null>(null);
-  const collections = library.books.filter((b) => b.source === 'saved' && b.kind === 'collection');
   const [preview, setPreview] = useState(false);
   const [extra, setExtra] = useState({ materials: !!initial.materials });
 
@@ -110,18 +107,6 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
       const id = await createTag(newTag, user.id);
       setD((prev) => ({ ...prev, tagIds: prev.tagIds.includes(id) ? prev.tagIds : [...prev.tagIds, id] }));
       setNewTag(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-
-  const addBook = async () => {
-    if (!newBook?.trim() || !user) return setNewBook(null);
-    try {
-      const id = await createCollection(newBook, user.id);
-      await library.reload();
-      setD((prev) => ({ ...prev, bookIds: [...prev.bookIds, id] }));
-      setNewBook(null);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -212,37 +197,6 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
               placeholderTextColor={colors.textMuted}
               aria-label="New tag name"
               style={[styles.input, styles.tagInput]}
-            />
-          )}
-        </View>
-      </Section>
-      <Section>
-        <SectionHead title="Collections" hint="Recipe books you add recipes to by hand" />
-        <View style={styles.chips}>
-          {collections.map((b) => {
-            const on = d.bookIds.includes(b.id);
-            return (
-              <Chip
-                key={b.id}
-                label={on ? `✓ ${b.name}` : b.name}
-                on={on}
-                onPress={() => set('bookIds', on ? d.bookIds.filter((x) => x !== b.id) : [...d.bookIds, b.id])}
-              />
-            );
-          })}
-          {newBook == null ? (
-            <Chip label="+ New collection" dashed onPress={() => setNewBook('')} />
-          ) : (
-            <TextInput
-              autoFocus
-              value={newBook}
-              onChangeText={setNewBook}
-              onSubmitEditing={addBook}
-              onBlur={addBook}
-              placeholder="Collection name"
-              placeholderTextColor={colors.textMuted}
-              aria-label="New collection name"
-              style={[styles.input, styles.tagInput, { width: 180 }]}
             />
           )}
         </View>
