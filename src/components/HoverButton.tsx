@@ -4,17 +4,21 @@ import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-nat
 type Props = {
   onPress: () => void;
   disabled?: boolean;
+  /** Accessible name, for buttons that show only an icon. */
+  label?: string;
   style: (state: { hovered: boolean; pressed: boolean }) => StyleProp<ViewStyle>;
   children: ReactNode;
 };
 
 /** A Pressable button with hover styles (the button twin of HoverLink). */
-export function HoverButton({ onPress, disabled, style, children }: Props) {
+export function HoverButton({ onPress, disabled, label, style, children }: Props) {
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       role="button"
+      aria-label={label}
+      aria-disabled={disabled}
       onPress={onPress}
       disabled={disabled}
       onHoverIn={() => setHovered(true)}

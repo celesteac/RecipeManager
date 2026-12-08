@@ -225,16 +225,15 @@ async function uploadLocalCover(asset: ImagePicker.ImagePickerAsset, userId: str
   const body = await blob.arrayBuffer();
   const up = await supabase.storage.from(IMAGE_BUCKET).upload(path, body, { contentType: type });
   if (up.error) throw new Error(`Photo upload failed: ${up.error.message}`);
-  const { data, error } = await supabase
-    .from('images')
-    .insert({ uploaded_by: userId, storage_path: path, category: 'cover' })
-    .select('id')
-    .single();
+  // Pick the id here: insert().select() would need the new row to pass the
+  // images SELECT policy (can_view_image), which can't see it yet.
+  const id = uuid();
+  const { error } = await supabase.from('images').insert({ id, uploaded_by: userId, storage_path: path, category: 'cover' });
   if (error) {
     await supabase.storage.from(IMAGE_BUCKET).remove([path]);
     throw new Error(error.message);
   }
-  return data.id as string;
+  return id;
 }
 
 /** Copy an imported recipe's photo into Storage through the import-recipe function. */

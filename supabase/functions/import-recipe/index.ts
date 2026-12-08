@@ -14,8 +14,6 @@
 // Most recipe sites publish schema.org Recipe data as JSON-LD for search
 // engines; that is all this reads. No AI and no site-specific scraping.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -72,6 +70,10 @@ function checkPublicUrl(raw: string): URL {
   }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new UserError('Use an http or https link.');
   if (u.username || u.password) throw new UserError('That link isn’t supported.');
+  // Local tests only: lets the test suite serve fixture pages from the host.
+  // Never set in the deployed project.
+  const testHost = Deno.env.get('IMPORT_TEST_ALLOW_HOST');
+  if (testHost && u.host === testHost) return u;
   const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   const blocked =
     host === 'localhost' ||
@@ -396,30 +398,45 @@ export function parseIngredient(line: string): ParsedIngredient {
 // ---------------------------------------------------------------------
 
 async function saveImage(req: Request, url: string) {
+  // Plain REST calls with the caller's own token, so Storage and table RLS
+  // apply exactly as they would in the app. (No supabase-js import keeps
+  // the function free of remote dependencies.)
+  const base = Deno.env.get('SUPABASE_URL')!;
+  const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
   const auth = req.headers.get('Authorization') ?? '';
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: auth } },
-  });
-  const { data: userData } = await supabase.auth.getUser(auth.replace(/^Bearer\s+/i, ''));
-  const user = userData?.user;
-  if (!user) throw new UserError('Sign in first.');
+  const headers = { Authorization: auth, apikey: anon };
+
+  const who = await fetch(`${base}/auth/v1/user`, { headers });
+  const user = who.ok ? ((await who.json()) as { id?: string }) : null;
+  if (!user?.id) throw new UserError('Sign in first.');
 
   const img = await safeFetch(url, 'image/*', MAX_IMAGE_BYTES);
   const ext = IMAGE_TYPES[img.contentType];
   if (!ext) throw new UserError('That photo isn’t a JPEG, PNG, WebP or GIF.');
 
   const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
-  const up = await supabase.storage.from('recipe-images').upload(path, img.bytes, { contentType: img.contentType });
-  if (up.error) throw new Error(up.error.message);
+  const up = await fetch(`${base}/storage/v1/object/recipe-images/${path}`, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': img.contentType },
+    body: img.bytes,
+  });
+  if (!up.ok) throw new Error(`upload failed: ${up.status} ${await up.text()}`);
 
-  const { data, error } = await supabase
-    .from('images')
-    .insert({ uploaded_by: user.id, storage_path: path, category: 'cover' })
-    .select('id')
-    .single();
-  if (error) {
-    await supabase.storage.from('recipe-images').remove([path]);
-    throw new Error(error.message);
+  // The id is picked here: asking for the new row back would need it to
+  // pass the images SELECT policy (can_view_image), which can't see it yet.
+  const id = crypto.randomUUID();
+  const row = await fetch(`${base}/rest/v1/images`, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ id, uploaded_by: user.id, storage_path: path, category: 'cover' }),
+  });
+  if (!row.ok) {
+    await fetch(`${base}/storage/v1/object/recipe-images`, {
+      method: 'DELETE',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefixes: [path] }),
+    });
+    throw new Error(`images insert failed: ${row.status} ${await row.text()}`);
   }
-  return { image_id: data.id, storage_path: path };
+  return { image_id: id, storage_path: path };
 }

@@ -507,11 +507,10 @@ function IconButton({ icon, label, onPress, disabled }: { icon: IconName; label:
     <HoverButton
       onPress={onPress}
       disabled={disabled}
+      label={label}
       style={({ hovered }) => [styles.iconBtn, hovered && !disabled && { backgroundColor: colors.hover }, disabled && { opacity: 0.35 }]}
     >
-      <View aria-label={label}>
-        <Icon name={icon} size={16} color={colors.textMuted} />
-      </View>
+      <Icon name={icon} size={16} color={colors.textMuted} />
     </HoverButton>
   );
 }
