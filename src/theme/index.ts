@@ -17,7 +17,7 @@ export const colors = {
   onPrimaryMuted: '#DDE5D4', // secondary text on dark sage
   heart: '#B3261E', // favorite hearts
   hover: '#EFE8D6',
-  placeholder: '#E3EAD9', // light sage: empty cover photos
+  placeholder: '#EAE2CD',
   tagBg: '#F3E6C6',
   tagText: '#6B4E16',
 };
