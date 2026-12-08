@@ -7,9 +7,9 @@ import { HoverLink } from '@/components/HoverLink';
 import { Icon } from '@/components/Icon';
 import { Grid, RecipeCard, Tag } from '@/components/RecipeCards';
 import { Breadcrumb, Button, Page, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
-import { describeFilter, matchesBookFilter, recipeBooks, type BookFilter } from '@/data/sampleData';
-import { useSavedBook } from '@/lib/profile';
-import { useMyRecipes, type RecipeSummary } from '@/lib/recipes';
+import { describeFilter } from '@/data/sampleData';
+import { recipesInBook, useLibrary } from '@/lib/library';
+import type { RecipeSummary } from '@/lib/recipes';
 import { colors, fonts } from '@/theme';
 
 type View_ = 'table' | 'cards';
@@ -25,31 +25,25 @@ export default function BookScreen() {
   const { width } = useWindowDimensions();
   const phone = width < 600;
 
-  // Three kinds of id: "all" (the See all link: every recipe), one of the sample
-  // books, or a recipe book saved in the database (a UUID).
-  const sample = recipeBooks.find((b) => b.id === id);
-  const { book: saved, loading: savedLoading } = useSavedBook(id);
-  const book = sample ?? saved;
+  // "all" is the See all link (every recipe). Anything else is a saved book
+  // (a UUID) or one of the sample books.
+  const { recipes: myRecipes, findBook, loading, error } = useLibrary();
+  const book = id === 'all' ? undefined : findBook(id);
   const name = book?.name ?? 'All recipes';
-  // Smart books store their rules as JSON; the sample books use the same shape.
-  const filter: BookFilter = sample?.filter ?? (saved?.kind === 'smart' ? ((saved.filter ?? {}) as BookFilter) : {});
-  const memberIds = saved?.kind === 'collection' ? new Set(saved.recipeIds) : null;
-  const rules = describeFilter(filter);
-
-  const { recipes: myRecipes, loading, error } = useMyRecipes();
+  const rules = describeFilter(book?.filter ?? {});
   const [view, setView] = useState<View_>(phone ? 'cards' : 'table');
   const [sort, setSort] = useState<Sort>('recent');
   const [shown, setShown] = useState(PAGE_SIZE);
   const [toast, setToast] = useState('');
 
   const recipes = useMemo(() => {
-    const list = myRecipes.filter((r) => matchesBookFilter(r, filter) && (!memberIds || memberIds.has(r.id)));
+    const list = book ? recipesInBook(book, myRecipes) : [...myRecipes];
     if (sort === 'name') list.sort((a, b) => a.title.localeCompare(b.title));
     if (sort === 'time') list.sort((a, b) => (a.totalMinutes ?? Infinity) - (b.totalMinutes ?? Infinity));
     return list; // already newest first for 'recent'
-  }, [myRecipes, id, sort, saved]);
+  }, [myRecipes, book, sort]);
 
-  if (id !== 'all' && !book && !savedLoading) {
+  if (id !== 'all' && !book && !loading) {
     return (
       <Page>
         <Breadcrumb crumbs={[{ label: 'Recipes', href: '/' }, { label: 'Not found' }]} />
@@ -73,8 +67,8 @@ export default function BookScreen() {
             {name}
           </Text>
           <Text style={styles.muted}>
-            {loading || savedLoading ? 'Loading…' : `${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}`}
-            {book ? ` · ${saved?.kind === 'collection' ? 'collection' : 'saved recipe book'} · private` : ' · everything you’ve saved'}
+            {loading ? 'Loading…' : `${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}`}
+            {book ? ` · ${book.kind === 'collection' ? 'collection' : 'saved recipe book'} · private` : ' · everything you’ve saved'}
           </Text>
         </View>
         <View style={styles.actions}>
@@ -121,7 +115,7 @@ export default function BookScreen() {
         <Button small label={`Sort: ${SORT_LABELS[sort]}`} onPress={() => setSort(NEXT_SORT[sort])} />
       </View>
 
-      {loading || savedLoading ? (
+      {loading ? (
         <Text style={styles.muted}>Loading your recipes…</Text>
       ) : error ? (
         <Text style={styles.muted}>Couldn’t load your recipes: {error}</Text>
@@ -129,7 +123,7 @@ export default function BookScreen() {
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No recipes in this book yet</Text>
           <Text style={styles.muted}>
-            {memberIds
+            {book?.memberIds
               ? 'Recipes you add to this book show up here.'
               : book
               ? 'Recipes you save that match this book’s filter show up here automatically.'

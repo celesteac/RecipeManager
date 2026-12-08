@@ -5,9 +5,8 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { Tag } from '@/components/RecipeCards';
 import { Breadcrumb, Button, Page, Section, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
-import { recipeBooks } from '@/data/sampleData';
 import { useAuth } from '@/lib/auth';
-import { useSavedBook } from '@/lib/profile';
+import { useLibrary } from '@/lib/library';
 import { cloneRecipe, formatIngredient, instructionSteps, useRecipe } from '@/lib/recipeDetail';
 import { colors, fonts } from '@/theme';
 
@@ -21,9 +20,8 @@ export default function RecipeScreen() {
   const [toast, setToast] = useState('');
   const [copying, setCopying] = useState(false);
 
-  const { book: savedBook } = useSavedBook(bookId);
-  const book =
-    bookId === 'all' ? { id: 'all', name: 'All recipes' } : (recipeBooks.find((b) => b.id === bookId) ?? savedBook);
+  const library = useLibrary();
+  const book = bookId === 'all' ? { id: 'all', name: 'All recipes' } : bookId ? library.findBook(bookId) : undefined;
   const crumbs: { label: string; href?: Href }[] = [{ label: 'Recipes', href: '/' }];
   if (book) crumbs.push({ label: book.name, href: `/book/${book.id}` as Href });
 
@@ -73,6 +71,7 @@ export default function RecipeScreen() {
     setCopying(true);
     try {
       const newId = await cloneRecipe(recipe.id);
+      library.reload();
       router.push(`/recipe/${newId}` as Href);
     } catch (e) {
       setToast(`Couldn’t copy it: ${(e as Error).message}`);
@@ -208,7 +207,10 @@ export default function RecipeScreen() {
               label={recipe.mine.favorite ? 'Favorited' : 'Favorite'}
               icon="heart"
               iconFilled={recipe.mine.favorite}
-              onPress={toggleFavorite}
+              onPress={async () => {
+                await toggleFavorite();
+                library.reload(); // keep favorite counts and badges elsewhere in sync
+              }}
             />
           )}
           {!isOwner && <Button label={copying ? 'Copying…' : 'Copy'} icon="copy" onPress={copy} disabled={copying} />}

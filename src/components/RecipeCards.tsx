@@ -2,7 +2,7 @@ import { type Href } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { RecipeBook } from '@/data/sampleData';
+import type { LibraryBook } from '@/lib/library';
 import type { RecipeSummary } from '@/lib/recipes';
 import { colors, fonts } from '@/theme';
 import { HoverLink } from './HoverLink';
@@ -73,12 +73,13 @@ export function BookCard({
   );
 }
 
-/** Book card for one of the sample recipe books. */
-export function SampleBookCard({ book, compact }: { book: RecipeBook; compact?: boolean }) {
+/** Book card with the live recipe count, e.g. "3 recipes · dinner · ≤ 30 min". */
+export function LibraryBookCard({ book, compact }: { book: LibraryBook; compact?: boolean }) {
+  const count = `${book.count} ${book.count === 1 ? 'recipe' : 'recipes'}`;
   return (
     <BookCard
       name={book.name}
-      meta={`${book.recipeCount} recipes · ${book.filterSummary}`}
+      meta={book.summary ? `${count} · ${book.summary}` : count}
       href={`/book/${book.id}` as Href}
       compact={compact}
     />

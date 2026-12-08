@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppShell } from '@/components/AppShell';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { LibraryProvider } from '@/lib/library';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
@@ -54,8 +55,10 @@ function AuthGate() {
   if (!session) return onSignIn ? <Slot /> : <Redirect href="/sign-in" />;
   if (onSignIn) return <Redirect href="/" />;
   return (
-    <AppShell>
-      <Slot />
-    </AppShell>
+    <LibraryProvider>
+      <AppShell>
+        <Slot />
+      </AppShell>
+    </LibraryProvider>
   );
 }

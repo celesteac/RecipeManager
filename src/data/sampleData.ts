@@ -1,11 +1,10 @@
-// Sample data for the Recipes landing page until the Supabase tables exist.
-// The shapes loosely follow the draft ERD (recipe books are saved filters over
-// a user's recipes). Swap these for Supabase queries once the migration lands.
+// Built-in sample recipe books: saved filters over your own recipes. Their
+// counts are worked out from your real recipes (see src/lib/library.tsx), and a
+// sample book only shows up once at least one of your recipes matches it.
 
 export type RecipeBook = {
   id: string;
   name: string;
-  recipeCount: number;
   /** Short description of the book's saved filter, shown under the name. */
   filterSummary: string;
   /** The saved filter. Every rule must match (a "match all" filter). */
@@ -44,14 +43,14 @@ export const quickFilters = [
 export type QuickFilter = (typeof quickFilters)[number];
 
 export const recipeBooks: RecipeBook[] = [
-  { id: 'weeknight-dinners', name: 'Weeknight Dinners', recipeCount: 24, filterSummary: 'dinner · ≤ 30 min', filter: { tag: 'dinner', maxMinutes: 30 } },
-  { id: 'grandmas-kitchen', name: "Grandma's Kitchen", recipeCount: 18, filterSummary: 'from the kitchen of: Grandma', filter: { fromKitchenOf: 'Grandma' } },
-  { id: 'holiday', name: 'Holiday', recipeCount: 12, filterSummary: 'holiday', filter: { tag: 'holiday' } },
-  { id: 'meal-prep', name: 'Meal Prep', recipeCount: 9, filterSummary: 'meal prep', filter: { tag: 'meal prep' } },
-  { id: 'desserts', name: 'Desserts', recipeCount: 15, filterSummary: 'dessert', filter: { tag: 'dessert' } },
-  { id: 'favorites', name: 'Favorites', recipeCount: 31, filterSummary: 'favorite', filter: { favorite: true } },
-  { id: 'soups', name: 'Soups', recipeCount: 8, filterSummary: 'soup', filter: { tag: 'soup' } },
-  { id: 'breakfast', name: 'Breakfast', recipeCount: 7, filterSummary: 'breakfast', filter: { tag: 'breakfast' } },
+  { id: 'weeknight-dinners', name: 'Weeknight Dinners', filterSummary: 'dinner · ≤ 30 min', filter: { tag: 'dinner', maxMinutes: 30 } },
+  { id: 'grandmas-kitchen', name: "Grandma's Kitchen", filterSummary: 'from the kitchen of: Grandma', filter: { fromKitchenOf: 'Grandma' } },
+  { id: 'holiday', name: 'Holiday', filterSummary: 'holiday', filter: { tag: 'holiday' } },
+  { id: 'meal-prep', name: 'Meal Prep', filterSummary: 'meal prep', filter: { tag: 'meal prep' } },
+  { id: 'desserts', name: 'Desserts', filterSummary: 'dessert', filter: { tag: 'dessert' } },
+  { id: 'favorites', name: 'Favorites', filterSummary: 'favorite', filter: { favorite: true } },
+  { id: 'soups', name: 'Soups', filterSummary: 'soup', filter: { tag: 'soup' } },
+  { id: 'breakfast', name: 'Breakfast', filterSummary: 'breakfast', filter: { tag: 'breakfast' } },
 ];
 
 /** Most recently added first. */

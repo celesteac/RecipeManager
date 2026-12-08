@@ -13,9 +13,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HoverLink } from '@/components/HoverLink';
 import { Icon } from '@/components/Icon';
-import { Chip, Grid, RecipeCard, SampleBookCard } from '@/components/RecipeCards';
-import { matchesQuickFilter, quickFilters, recipeBooks, type QuickFilter } from '@/data/sampleData';
-import { useMyRecipes } from '@/lib/recipes';
+import { Chip, Grid, LibraryBookCard, RecipeCard } from '@/components/RecipeCards';
+import { matchesQuickFilter, quickFilters, type QuickFilter } from '@/data/sampleData';
+import { useLibrary } from '@/lib/library';
 import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
 
 /** Recipes landing page: the app's home screen. */
@@ -26,15 +26,13 @@ export default function RecipesScreen() {
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<QuickFilter>('All');
-  const { recipes: myRecipes, loading, error } = useMyRecipes();
+  const { recipes: myRecipes, books: allBooks, loading, error } = useLibrary();
 
   const q = query.trim().toLowerCase();
   const books = useMemo(
     () =>
-      recipeBooks.filter(
-        (b) => !q || b.name.toLowerCase().includes(q) || b.filterSummary.toLowerCase().includes(q),
-      ),
-    [q],
+      allBooks.filter((b) => !q || b.name.toLowerCase().includes(q) || b.summary.toLowerCase().includes(q)),
+    [allBooks, q],
   );
   const recipes = useMemo(
     () =>
@@ -80,11 +78,17 @@ export default function RecipesScreen() {
           {books.length > 0 ? (
             <Grid minItemWidth={220} gap={phone ? 12 : 16} columns={phone ? 2 : undefined}>
               {books.map((b) => (
-                <SampleBookCard key={b.id} book={b} compact={phone} />
+                <LibraryBookCard key={b.id} book={b} compact={phone} />
               ))}
             </Grid>
           ) : (
-            <Text style={styles.empty}>No recipe books match “{query}”.</Text>
+            <Text style={styles.empty}>
+              {loading
+                ? 'Loading your recipe books…'
+                : q
+                ? `No recipe books match “${query}”.`
+                : 'No recipe books yet. Books appear here once they have recipes in them.'}
+            </Text>
           )}
 
           <SectionHeader title="Recently added" linkLabel="See all" href="/book/all" />

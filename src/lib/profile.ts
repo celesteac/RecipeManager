@@ -11,15 +11,10 @@ export type Profile = {
   createdAt: string;
 };
 
-export type RecipeBookSummary = { id: string; name: string; recipeCount: number };
-
-type BookRow = { id: string; name: string; recipe_book_recipes: { count: number }[] };
-
-/** The signed-in user's profile row, their recipe books, and their friend count. */
+/** The signed-in user's profile row and their friend count. */
 export function useMyProfile() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [books, setBooks] = useState<RecipeBookSummary[]>([]);
   const [friendCount, setFriendCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,18 +22,12 @@ export function useMyProfile() {
   const load = useCallback(async () => {
     if (!user) return;
     setLoading(true);
-    const [profileRes, booksRes, friendsRes] = await Promise.all([
+    const [profileRes, friendsRes] = await Promise.all([
       supabase
         .from('profiles')
         .select('id, username, display_name, bio, created_at')
         .eq('id', user.id)
         .maybeSingle(),
-      supabase
-        .from('recipe_books')
-        .select('id, name, recipe_book_recipes(count)')
-        .eq('owner_id', user.id)
-        .order('position')
-        .returns<BookRow[]>(),
       supabase
         .from('friendships')
         .select('requester_id', { count: 'exact', head: true })
@@ -46,7 +35,7 @@ export function useMyProfile() {
         .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`),
     ]);
 
-    const err = profileRes.error ?? booksRes.error ?? friendsRes.error;
+    const err = profileRes.error ?? friendsRes.error;
     setError(err ? err.message : null);
     if (profileRes.data) {
       const p = profileRes.data;
@@ -58,13 +47,6 @@ export function useMyProfile() {
         createdAt: p.created_at,
       });
     }
-    setBooks(
-      (booksRes.data ?? []).map((b) => ({
-        id: b.id,
-        name: b.name,
-        recipeCount: b.recipe_book_recipes[0]?.count ?? 0,
-      })),
-    );
     setFriendCount(friendsRes.count ?? 0);
     setLoading(false);
   }, [user?.id]);
@@ -88,65 +70,6 @@ export function useMyProfile() {
     [user?.id, load],
   );
 
-  return { profile, books, friendCount, loading, error, save };
+  return { profile, friendCount, loading, error, save };
 }
 
-/** A recipe book saved in the database. */
-export type SavedBook = {
-  id: string;
-  name: string;
-  description: string | null;
-  kind: 'collection' | 'smart';
-  /** Smart books: the saved filter rules. */
-  filter: Record<string, unknown> | null;
-  /** Collection books: the recipes added to it. */
-  recipeIds: string[];
-};
-
-type SavedBookRow = {
-  id: string;
-  name: string;
-  description: string | null;
-  kind: 'collection' | 'smart';
-  filter: Record<string, unknown> | null;
-  recipe_book_recipes: { recipe_id: string }[];
-};
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Load one of the user's recipe books by id. Skips the request for ids that aren't UUIDs (the sample books). */
-export function useSavedBook(id: string | undefined) {
-  const [book, setBook] = useState<SavedBook | null>(null);
-  const [loading, setLoading] = useState(!!id && UUID.test(id));
-
-  useEffect(() => {
-    if (!id || !UUID.test(id)) {
-      setBook(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    supabase
-      .from('recipe_books')
-      .select('id, name, description, kind, filter, recipe_book_recipes(recipe_id)')
-      .eq('id', id)
-      .maybeSingle<SavedBookRow>()
-      .then(({ data }) => {
-        setBook(
-          data
-            ? {
-                id: data.id,
-                name: data.name,
-                description: data.description,
-                kind: data.kind,
-                filter: data.filter,
-                recipeIds: data.recipe_book_recipes.map((r) => r.recipe_id),
-              }
-            : null,
-        );
-        setLoading(false);
-      });
-  }, [id]);
-
-  return { book, loading };
-}

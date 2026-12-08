@@ -1,12 +1,11 @@
-import { type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
-import { BookCard, Chip, Grid, RecipeCard } from '@/components/RecipeCards';
+import { Chip, Grid, LibraryBookCard, RecipeCard } from '@/components/RecipeCards';
 import { Button, Page } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useMyProfile } from '@/lib/profile';
-import { useMyRecipes } from '@/lib/recipes';
+import { useLibrary } from '@/lib/library';
 import { colors, fonts } from '@/theme';
 
 /** Your own profile: who you are, your recipe books, and the recipes you've made public. */
@@ -14,8 +13,10 @@ export default function ProfileScreen() {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const phone = width < 600;
-  const { profile, books, friendCount, loading, error, save } = useMyProfile();
-  const { recipes } = useMyRecipes();
+  const { profile, friendCount, loading, error, save } = useMyProfile();
+  const { recipes, books: allBooks } = useLibrary();
+  // Only books you made, not the built-in sample books.
+  const books = allBooks.filter((b) => b.source === 'saved');
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
@@ -114,13 +115,7 @@ export default function ProfileScreen() {
       ) : (
         <Grid minItemWidth={220} gap={phone ? 12 : 16} columns={phone ? 2 : undefined}>
           {books.map((b) => (
-            <BookCard
-              key={b.id}
-              name={b.name}
-              meta={`${b.recipeCount} ${b.recipeCount === 1 ? 'recipe' : 'recipes'}`}
-              href={`/book/${b.id}` as Href}
-              compact={phone}
-            />
+            <LibraryBookCard key={b.id} book={b} compact={phone} />
           ))}
         </Grid>
       )}
