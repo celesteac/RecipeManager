@@ -5,8 +5,8 @@
 --   2. save_recipe(): create or update a recipe, its ingredients, the
 --      owner's tags and its cover image in ONE transaction.
 --   3. recipe-images Storage bucket with row level security.
---   5. New recipes default to visibility 'friends'.
---   4. recipe_ingredients.section: optional subheading such as "Sauce",
+--   4. New recipes default to visibility 'friends'.
+--   5. recipe_ingredients.section: optional subheading such as "Sauce",
 --      so one recipe can list ingredients in groups.
 -- Delete needs no new SQL: deleting a recipes row cascades to
 -- recipe_ingredients, recipe_images, recipe_metadata, recipe_tags,
@@ -47,13 +47,13 @@ join public.profiles p on p.id = r.owner_id
 on conflict (user_id, recipe_id) do nothing;
 
 -- ---------------------------------------------------------------------
--- 5. Sharing defaults to friends for new recipes (copies made with
+-- 4. Sharing defaults to friends for new recipes (copies made with
 -- clone_recipe still start private).
 -- ---------------------------------------------------------------------
 alter table public.recipes alter column visibility set default 'friends';
 
 -- ---------------------------------------------------------------------
--- 4. Ingredient groups ("For the sauce"). Rows keep one position order
+-- 5. Ingredient groups ("For the sauce"). Rows keep one position order
 -- across the whole recipe; consecutive rows with the same section are a
 -- group, and null means the ungrouped list at the top.
 -- ---------------------------------------------------------------------
@@ -257,5 +257,5 @@ create policy "recipe-images: read visible" on storage.objects
   using (bucket_id = 'recipe-images'
          and ((storage.foldername(name))[1] = (select auth.uid())::text
               or exists (select 1 from public.images i
-                         where i.storage_path = name
+                         where i.storage_path = objects.name
                            and public.can_view_image(i.id))));
