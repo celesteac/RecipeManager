@@ -2,9 +2,9 @@
 
 Goal: 30–40 hours total.
 
-**Total hours:** 12.5
+**Total hours:** 14.5
 
- **Remaining hours:** 17.5
+ **Remaining hours:** 15.5
 
 | Date  | Hours | Task / Description |
 |-------|-------|--------------------|
@@ -20,8 +20,11 @@ Goal: 30–40 hours total.
 | 12/03 | 0.5   | setting up supabase connection |
 | 12/04 | 0.5   | giving a peer feedback on his project design |
 | 12/04 | 2.5   | completely setup supabase, vercel, aws domain name, and deploy webpage live |
-| / |    |  |
-| / |    |  |
+| 12/04 | 1     | create ui mockups and deploy home page to expo. Started ERD |
+| 12/06 | 0.5   | trying to pick a logo for the app |
+| 12/07 | 0.5   | finishing off app design PRs |
+| 12/07 | 0.5   | reviewing ERD |
+| 12/07 | 0.5   | collaboration - listening to project presentations |
 | / |    |  |
 | / |    |  |
 | / |    |  |

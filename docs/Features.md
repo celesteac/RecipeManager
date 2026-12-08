@@ -11,10 +11,11 @@
 
 ## Easy access
 - website
-- android PWA app
+- android app
 - fast offline access with local storage
     - opt in to local device storage for android version
 - export to pdf
+- text based notes in-app
 
 ## Sharing Features
 - users have friends
@@ -96,6 +97,7 @@ Views/recipe books inspired by obsidian bases style filtering
 - desktop PWA app
 - Apple phone and tablet app
 - open multiple tabs in the app at a time
+- link to other recipes on the app with buttons in notes or something
 
 ## Meal planning features
 - search by ingredients

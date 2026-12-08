@@ -1,11 +1,11 @@
 <mxfile host="65bd71144e">
     <diagram id="erd" name="RecipeManager ERD">
-        <mxGraphModel dx="2096" dy="1721" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1400" math="0" shadow="0">
+        <mxGraphModel dx="1557" dy="1279" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1400" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
                 <mxCell id="t0" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;dashed=1;fillColor=#f5f5f5;fontColor=#666666;strokeColor=#999999;" value="auth.users  (managed by Supabase)" vertex="1">
-                    <mxGeometry height="102" width="270" x="40" y="820" as="geometry"/>
+                    <mxGeometry height="102" width="270" x="40" y="910" as="geometry"/>
                 </mxCell>
                 <mxCell id="t0r0" parent="t0" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK  id  uuid" vertex="1">
                     <mxGeometry height="24" width="270" y="30" as="geometry"/>
@@ -28,7 +28,7 @@
                 <mxCell id="t1r2" parent="t1" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     display_name  text" vertex="1">
                     <mxGeometry height="24" width="270" y="78" as="geometry"/>
                 </mxCell>
-                <mxCell id="t1r3" parent="t1" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     avatar_url  text" vertex="1">
+                <mxCell id="t1r3" parent="t1" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="FK  avatar_image_id  uuid  → images" vertex="1">
                     <mxGeometry height="24" width="270" y="102" as="geometry"/>
                 </mxCell>
                 <mxCell id="t1r4" parent="t1" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     bio  text" vertex="1">
@@ -38,7 +38,7 @@
                     <mxGeometry height="24" width="270" y="150" as="geometry"/>
                 </mxCell>
                 <mxCell id="t2" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="friendships" vertex="1">
-                    <mxGeometry height="150" width="297" x="509.5" y="1120" as="geometry"/>
+                    <mxGeometry height="150" width="297" x="386.5" y="1190" as="geometry"/>
                 </mxCell>
                 <mxCell id="t2r0" parent="t2" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK,FK  requester_id  uuid  → profiles" vertex="1">
                     <mxGeometry height="24" width="297" y="30" as="geometry"/>
@@ -81,6 +81,11 @@
                 </mxCell>
                 <mxCell id="t4r1" parent="t4" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="FK  owner_id  uuid  → profiles" vertex="1">
                     <mxGeometry height="24" width="381" y="54" as="geometry"/>
+                </mxCell>
+                <mxCell id="aC_wDZzoKhADNy2KMgkF-1" edge="1" parent="t4" source="t4r2" style="edgeStyle=none;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="381.1034482758621" y="89.89655172413791" as="targetPoint"/>
+                    </mxGeometry>
                 </mxCell>
                 <mxCell id="t4r2" parent="t4" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="FK  cloned_from_id  uuid  → recipes  (null)" vertex="1">
                     <mxGeometry height="24" width="381" y="78" as="geometry"/>
@@ -167,19 +172,28 @@
                     <mxGeometry height="24" width="325" y="102" as="geometry"/>
                 </mxCell>
                 <mxCell id="t7" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="images" vertex="1">
-                    <mxGeometry height="126" width="270" x="40" y="550" as="geometry"/>
+                    <mxGeometry height="198" width="330" x="40" y="550" as="geometry"/>
                 </mxCell>
                 <mxCell id="t7r0" parent="t7" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK  id  uuid" vertex="1">
-                    <mxGeometry height="24" width="270" y="30" as="geometry"/>
+                    <mxGeometry height="24" width="330" y="30" as="geometry"/>
                 </mxCell>
-                <mxCell id="t7r1" parent="t7" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="FK  uploaded_by  uuid  → profiles" vertex="1">
-                    <mxGeometry height="24" width="270" y="54" as="geometry"/>
+                <mxCell id="t7r1" parent="t7" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="FK  uploaded_by  uuid  → profiles  (null)" vertex="1">
+                    <mxGeometry height="24" width="330" y="54" as="geometry"/>
                 </mxCell>
                 <mxCell id="t7r2" parent="t7" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     storage_path  text" vertex="1">
-                    <mxGeometry height="24" width="270" y="78" as="geometry"/>
+                    <mxGeometry height="24" width="330" y="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="t7r4" parent="t7" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     is_default  boolean" vertex="1">
+                    <mxGeometry height="24" width="330" y="102" as="geometry"/>
+                </mxCell>
+                <mxCell id="t7r5" parent="t7" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     category  text  (avatar | cover | icon)" vertex="1">
+                    <mxGeometry height="24" width="330" y="126" as="geometry"/>
+                </mxCell>
+                <mxCell id="t7r6" parent="t7" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     alt_text  text" vertex="1">
+                    <mxGeometry height="24" width="330" y="150" as="geometry"/>
                 </mxCell>
                 <mxCell id="t7r3" parent="t7" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     created_at  timestamptz" vertex="1">
-                    <mxGeometry height="24" width="270" y="102" as="geometry"/>
+                    <mxGeometry height="24" width="330" y="174" as="geometry"/>
                 </mxCell>
                 <mxCell id="t8" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="recipe_shares" vertex="1">
                     <mxGeometry height="102" width="276" x="520" y="556" as="geometry"/>
@@ -194,7 +208,7 @@
                     <mxGeometry height="24" width="276" y="78" as="geometry"/>
                 </mxCell>
                 <mxCell id="t9" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="recipe_metadata  (per user)" vertex="1">
-                    <mxGeometry height="222" width="270" x="835" y="300" as="geometry"/>
+                    <mxGeometry height="150" width="270" x="891" y="360" as="geometry"/>
                 </mxCell>
                 <mxCell id="t9r0" parent="t9" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK,FK  user_id  uuid  → profiles" vertex="1">
                     <mxGeometry height="24" width="270" y="30" as="geometry"/>
@@ -205,23 +219,14 @@
                 <mxCell id="t9r2" parent="t9" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     is_favorite  boolean" vertex="1">
                     <mxGeometry height="24" width="270" y="78" as="geometry"/>
                 </mxCell>
-                <mxCell id="t9r3" parent="t9" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     times_made  int" vertex="1">
+                <mxCell id="t9r5" parent="t9" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     from_kitchen_of  text" vertex="1">
                     <mxGeometry height="24" width="270" y="102" as="geometry"/>
                 </mxCell>
-                <mxCell id="t9r4" parent="t9" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     last_made_at  timestamptz" vertex="1">
+                <mxCell id="t9r7" parent="t9" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     saved_at  timestamptz" vertex="1">
                     <mxGeometry height="24" width="270" y="126" as="geometry"/>
                 </mxCell>
-                <mxCell id="t9r5" parent="t9" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     from_kitchen_of  text" vertex="1">
-                    <mxGeometry height="24" width="270" y="150" as="geometry"/>
-                </mxCell>
-                <mxCell id="t9r6" parent="t9" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     personal_notes  text" vertex="1">
-                    <mxGeometry height="24" width="270" y="174" as="geometry"/>
-                </mxCell>
-                <mxCell id="t9r7" parent="t9" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     saved_at  timestamptz" vertex="1">
-                    <mxGeometry height="24" width="270" y="198" as="geometry"/>
-                </mxCell>
                 <mxCell id="t10" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="recipe_tags" vertex="1">
-                    <mxGeometry height="126" width="290" x="825" y="40" as="geometry"/>
+                    <mxGeometry height="126" width="290" x="881" y="20" as="geometry"/>
                 </mxCell>
                 <mxCell id="t10r0" parent="t10" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK,FK  user_id  uuid" vertex="1">
                     <mxGeometry height="24" width="290" y="30" as="geometry"/>
@@ -236,7 +241,7 @@
                     <mxGeometry height="24" width="290" y="102" as="geometry"/>
                 </mxCell>
                 <mxCell id="t11" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="tags" vertex="1">
-                    <mxGeometry height="126" width="360" x="1160" y="40" as="geometry"/>
+                    <mxGeometry height="126" width="360" x="1230" y="20" as="geometry"/>
                 </mxCell>
                 <mxCell id="t11r0" parent="t11" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK  id  uuid" vertex="1">
                     <mxGeometry height="24" width="360" y="30" as="geometry"/>
@@ -250,38 +255,74 @@
                 <mxCell id="t11r3" parent="t11" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="UNIQUE (owner_id, name)" vertex="1">
                     <mxGeometry height="24" width="360" y="102" as="geometry"/>
                 </mxCell>
-                <mxCell id="t12" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="recipe_book_tags" vertex="1">
-                    <mxGeometry height="78" width="276" x="1160" y="300" as="geometry"/>
+                <mxCell id="t12" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="recipe_book_recipes  (collections)" vertex="1">
+                    <mxGeometry height="126" width="300" x="1265" y="220" as="geometry"/>
                 </mxCell>
                 <mxCell id="t12r0" parent="t12" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK,FK  book_id  uuid  → recipe_books" vertex="1">
-                    <mxGeometry height="24" width="276" y="30" as="geometry"/>
+                    <mxGeometry height="24" width="300" y="30" as="geometry"/>
                 </mxCell>
-                <mxCell id="t12r1" parent="t12" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK,FK  tag_id  uuid  → tags" vertex="1">
-                    <mxGeometry height="24" width="276" y="54" as="geometry"/>
+                <mxCell id="t12r1" parent="t12" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK,FK  recipe_id  uuid  → recipes" vertex="1">
+                    <mxGeometry height="24" width="300" y="54" as="geometry"/>
                 </mxCell>
-                <mxCell id="t13" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="recipe_books  (saved views)" vertex="1">
-                    <mxGeometry height="198" width="270" x="1160" y="460" as="geometry"/>
+                <mxCell id="t12r2" parent="t12" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     position  int" vertex="1">
+                    <mxGeometry height="24" width="300" y="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="t12r3" parent="t12" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     added_at  timestamptz" vertex="1">
+                    <mxGeometry height="24" width="300" y="102" as="geometry"/>
+                </mxCell>
+                <mxCell id="t14" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" value="notes  (home screen)" vertex="1">
+                    <mxGeometry height="198" width="450" x="790" y="1144" as="geometry"/>
+                </mxCell>
+                <mxCell id="t14r0" parent="t14" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK  id  uuid" vertex="1">
+                    <mxGeometry height="24" width="450" y="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="t14r1" parent="t14" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="FK  owner_id  uuid  → profiles" vertex="1">
+                    <mxGeometry height="24" width="450" y="54" as="geometry"/>
+                </mxCell>
+                <mxCell id="t14r2" parent="t14" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     title  text" vertex="1">
+                    <mxGeometry height="24" width="450" y="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="t14r3" parent="t14" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     body  text  (markdown: headings, bullets, [ ] checkboxes)" vertex="1">
+                    <mxGeometry height="24" width="450" y="102" as="geometry"/>
+                </mxCell>
+                <mxCell id="t14r4" parent="t14" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     position  int" vertex="1">
+                    <mxGeometry height="24" width="450" y="126" as="geometry"/>
+                </mxCell>
+                <mxCell id="t14r5" parent="t14" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     created_at  timestamptz" vertex="1">
+                    <mxGeometry height="24" width="450" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="t14r6" parent="t14" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     updated_at  timestamptz" vertex="1">
+                    <mxGeometry height="24" width="450" y="174" as="geometry"/>
+                </mxCell>
+                <mxCell id="t13" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="recipe_books" vertex="1">
+                    <mxGeometry height="246" width="290" x="1270" y="490" as="geometry"/>
                 </mxCell>
                 <mxCell id="t13r0" parent="t13" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;fontStyle=4;" value="PK  id  uuid" vertex="1">
-                    <mxGeometry height="24" width="270" y="30" as="geometry"/>
+                    <mxGeometry height="24" width="290" y="30" as="geometry"/>
                 </mxCell>
                 <mxCell id="t13r1" parent="t13" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="FK  owner_id  uuid  → profiles" vertex="1">
-                    <mxGeometry height="24" width="270" y="54" as="geometry"/>
+                    <mxGeometry height="24" width="290" y="54" as="geometry"/>
+                </mxCell>
+                <mxCell id="t13r7" parent="t13" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="FK  cover_image_id  uuid  → images" vertex="1">
+                    <mxGeometry height="24" width="290" y="78" as="geometry"/>
                 </mxCell>
                 <mxCell id="t13r2" parent="t13" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     name  text" vertex="1">
-                    <mxGeometry height="24" width="270" y="78" as="geometry"/>
+                    <mxGeometry height="24" width="290" y="102" as="geometry"/>
                 </mxCell>
                 <mxCell id="t13r3" parent="t13" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     description  text" vertex="1">
-                    <mxGeometry height="24" width="270" y="102" as="geometry"/>
+                    <mxGeometry height="24" width="290" y="126" as="geometry"/>
                 </mxCell>
-                <mxCell id="t13r4" parent="t13" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     match_mode  text  (any | all)" vertex="1">
-                    <mxGeometry height="24" width="270" y="126" as="geometry"/>
+                <mxCell id="t13r4" parent="t13" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     kind  text  (collection | smart)" vertex="1">
+                    <mxGeometry height="24" width="290" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="t13r8" parent="t13" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     filter  jsonb  (smart books only)" vertex="1">
+                    <mxGeometry height="24" width="290" y="174" as="geometry"/>
                 </mxCell>
                 <mxCell id="t13r5" parent="t13" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     position  int" vertex="1">
-                    <mxGeometry height="24" width="270" y="150" as="geometry"/>
+                    <mxGeometry height="24" width="290" y="198" as="geometry"/>
                 </mxCell>
                 <mxCell id="t13r6" parent="t13" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontFamily=Courier New;fontSize=11;" value="     created_at  timestamptz" vertex="1">
-                    <mxGeometry height="24" width="270" y="174" as="geometry"/>
+                    <mxGeometry height="24" width="290" y="222" as="geometry"/>
                 </mxCell>
                 <mxCell id="e0" edge="1" parent="1" source="t1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERmandOne;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t0">
                     <mxGeometry relative="1" as="geometry"/>
@@ -304,19 +345,24 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="e4" edge="1" parent="1" source="t4" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.15;entryX=1;entryY=0.3;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERzeroToOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t4">
-                    <mxGeometry relative="1" as="geometry"/>
+                <mxCell id="e4" edge="1" parent="1" source="t10r1" style="edgeStyle=orthogonalEdgeStyle;exitX=0.008;exitY=-0.114;entryX=1;entryY=0.5;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERzeroToOne;startFill=0;endFill=0;startSize=10;endSize=10;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;" target="t4r2">
+                    <mxGeometry relative="1" x="0.2167" as="geometry"/>
                 </mxCell>
                 <mxCell id="e5" edge="1" parent="1" source="t5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t4">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="e6" edge="1" parent="1" source="t6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t4">
-                    <mxGeometry relative="1" as="geometry"/>
+                    <mxGeometry relative="1" x="0.2109" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="373" y="383"/>
+                            <mxPoint x="373" y="290"/>
+                        </Array>
+                    </mxGeometry>
                 </mxCell>
                 <mxCell id="e7" edge="1" parent="1" source="t6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t7">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="e8" edge="1" parent="1" source="t7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t1">
+                <mxCell id="e8" edge="1" parent="1" source="t7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERzeroToOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t1">
                     <mxGeometry relative="1" x="-0.0947" as="geometry">
                         <Array as="points">
                             <mxPoint x="470" y="600"/>
@@ -330,13 +376,18 @@
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="e11" edge="1" parent="1" source="t9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t4">
-                    <mxGeometry relative="1" as="geometry"/>
+                    <mxGeometry relative="1" x="0.5625" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="808.5" y="403"/>
+                            <mxPoint x="808.5" y="330"/>
+                        </Array>
+                    </mxGeometry>
                 </mxCell>
                 <mxCell id="e12" edge="1" parent="1" source="t9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t1">
-                    <mxGeometry relative="1" as="geometry">
+                    <mxGeometry relative="1" x="0.1105" as="geometry">
                         <Array as="points">
-                            <mxPoint x="970" y="780"/>
-                            <mxPoint x="535" y="780"/>
+                            <mxPoint x="1020" y="780"/>
+                            <mxPoint x="570" y="780"/>
                         </Array>
                     </mxGeometry>
                 </mxCell>
@@ -354,22 +405,49 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="e16" edge="1" parent="1" source="t12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t11">
-                    <mxGeometry relative="1" as="geometry"/>
+                <mxCell id="e16" edge="1" parent="1" source="t12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t4">
+                    <mxGeometry relative="1" x="-0.0184" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1200" y="250"/>
+                            <mxPoint x="1200" y="250"/>
+                        </Array>
+                    </mxGeometry>
                 </mxCell>
                 <mxCell id="e17" edge="1" parent="1" source="t12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t13">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="e18" edge="1" parent="1" source="t13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t1">
-                    <mxGeometry relative="1" as="geometry">
+                    <mxGeometry relative="1" x="0.0626" as="geometry">
                         <Array as="points">
-                            <mxPoint x="1295" y="710"/>
-                            <mxPoint x="535" y="710"/>
+                            <mxPoint x="1350" y="850"/>
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="note" parent="1" style="shape=note;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#fff2cc;strokeColor=#d6b656;size=14;" value="&lt;b&gt;Notes&lt;/b&gt;&lt;br&gt;• Green = recipe content, orange = per-user organization, blue = users/social.&lt;br&gt;• Cloning a public recipe copies the recipes row + ingredients and links to the same images through recipe_images, so image files are never duplicated.&lt;br&gt;• Tags live on recipe_metadata, so each user tags a recipe their own way. Default tags have owner_id = NULL.&lt;br&gt;• A recipe book is a saved filter: it shows a user&#39;s recipes that have any/all of its tags.&lt;br&gt;• Image files live in Supabase Storage; images.storage_path points to them." vertex="1">
-                    <mxGeometry height="200" width="420" x="796" y="840" as="geometry"/>
+                <mxCell id="note" parent="1" style="shape=note;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#fff2cc;strokeColor=#d6b656;size=14;" value="&lt;b&gt;Notes&lt;/b&gt;&lt;br&gt;• Green = recipe content, orange = per-user organization, blue = users/social.&lt;br&gt;• Cloning a public recipe copies the recipes row + ingredients and links to the same images through recipe_images, so image files are never duplicated.&lt;br&gt;• Tags live on recipe_metadata, so each user tags a recipe their own way. Default tags have owner_id = NULL.&lt;br&gt;• Recipe books come in two kinds. A collection holds hand-picked recipes (recipe_book_recipes; drag and drop adds a row). A smart book is a saved search: filter stores the same criteria as the search page (tags, ingredients, time, favorites...) and is re-run when opened.&lt;br&gt;• Image files live in Supabase Storage; images.storage_path points to them.&lt;br&gt;• Built-in icons/graphics are images rows with is_default = true and uploaded_by = NULL. Users can pick them for profile avatars, recipe covers (recipe_images) and recipe book covers.&lt;br&gt;• notes.body is markdown, so headings, bullet points and - [ ] checkboxes all work." vertex="1">
+                    <mxGeometry height="280" width="420" x="1300" y="970" as="geometry"/>
+                </mxCell>
+                <mxCell id="e19" edge="1" parent="1" source="t1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERzeroToOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t7">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="205" y="870"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="e20" edge="1" parent="1" source="t13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERzeroToOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t7">
+                    <mxGeometry relative="1" x="-0.0193" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="920" y="700"/>
+                            <mxPoint x="920" y="700"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="e21" edge="1" parent="1" source="t14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=ERzeroToMany;endArrow=ERmandOne;startFill=0;endFill=0;startSize=10;endSize=10;" target="t1">
+                    <mxGeometry relative="1" x="-0.1897" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1010" y="1060"/>
+                            <mxPoint x="580" y="1060"/>
+                        </Array>
+                    </mxGeometry>
                 </mxCell>
             </root>
         </mxGraphModel>
