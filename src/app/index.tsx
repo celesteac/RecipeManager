@@ -14,13 +14,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { HoverLink } from '@/components/HoverLink';
 import { Icon } from '@/components/Icon';
 import { BookCard, Chip, Grid, RecipeCard } from '@/components/RecipeCards';
-import {
-  matchesQuickFilter,
-  quickFilters,
-  recentRecipes,
-  recipeBooks,
-  type QuickFilter,
-} from '@/data/sampleData';
+import { matchesQuickFilter, quickFilters, recipeBooks, type QuickFilter } from '@/data/sampleData';
+import { useMyRecipes } from '@/lib/recipes';
 import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
 
 /** Recipes landing page: the app's home screen. */
@@ -31,6 +26,7 @@ export default function RecipesScreen() {
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<QuickFilter>('All');
+  const { recipes: myRecipes, loading, error } = useMyRecipes();
 
   const q = query.trim().toLowerCase();
   const books = useMemo(
@@ -42,12 +38,12 @@ export default function RecipesScreen() {
   );
   const recipes = useMemo(
     () =>
-      recentRecipes.filter(
+      myRecipes.filter(
         (r) =>
           matchesQuickFilter(r, filter) &&
-          (!q || r.title.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q))),
+          (!q || r.title.toLowerCase().includes(q) || r.tags.some((t) => t.toLowerCase().includes(q))),
       ),
-    [q, filter],
+    [myRecipes, q, filter],
   );
 
   return (
@@ -92,7 +88,13 @@ export default function RecipesScreen() {
           )}
 
           <SectionHeader title="Recently added" linkLabel="See all" href="/book/all" />
-          {recipes.length > 0 ? (
+          {loading ? (
+            <Text style={styles.empty}>Loading your recipes…</Text>
+          ) : error ? (
+            <Text style={styles.empty}>Couldn’t load your recipes: {error}</Text>
+          ) : myRecipes.length === 0 ? (
+            <Text style={styles.empty}>You haven’t added any recipes yet.</Text>
+          ) : recipes.length > 0 ? (
             <Grid minItemWidth={phone ? 150 : 180} gap={16}>
               {recipes.map((r) => (
                 <RecipeCard key={r.id} recipe={r} />

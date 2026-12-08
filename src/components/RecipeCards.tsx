@@ -2,7 +2,8 @@ import { type Href } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { Recipe, RecipeBook } from '@/data/sampleData';
+import type { RecipeBook } from '@/data/sampleData';
+import type { RecipeSummary } from '@/lib/recipes';
 import { colors, fonts } from '@/theme';
 import { HoverLink } from './HoverLink';
 import { Icon } from './Icon';
@@ -69,16 +70,25 @@ export function BookCard({ book, compact }: { book: RecipeBook; compact?: boolea
   );
 }
 
-export function RecipeCard({ recipe }: { recipe: Recipe }) {
+export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
   return (
     <HoverLink href={`/recipe/${recipe.id}` as Href} style={({ pressed }) => [styles.recipeCard, pressed && { opacity: 0.8 }]}>
-        <PhotoPlaceholder height={130} label="Photo" rounded />
+        <View>
+          <PhotoPlaceholder height={130} label="Photo" rounded />
+          {recipe.favorite && (
+            <View style={styles.favBadge} aria-label="Favorite">
+              <Icon name="heart" size={14} color={colors.surface} filled />
+            </View>
+          )}
+        </View>
         <Text style={styles.recipeTitle} numberOfLines={2}>
           {recipe.title}
         </Text>
         <View style={styles.recipeMeta}>
-          <Text style={styles.recipeTime}>{recipe.totalMinutes} min</Text>
-          <Tag label={recipe.tags[0]} />
+          {recipe.totalMinutes != null && <Text style={styles.recipeTime}>{recipe.totalMinutes} min</Text>}
+          {recipe.tags.slice(0, 2).map((t) => (
+            <Tag key={t} label={t} />
+          ))}
         </View>
       </HoverLink>
   );
@@ -135,7 +145,18 @@ const styles = StyleSheet.create({
 
   recipeCard: { gap: 8 },
   recipeTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
-  recipeMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  recipeMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  favBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   recipeTime: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
 
   tag: {

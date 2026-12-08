@@ -19,14 +19,14 @@ export type Recipe = {
   made: boolean;
 };
 
-/** Quick filters shown as chips above the books. */
+/** Quick filters shown as chips above the books. Tag chips match the default tags in the database. */
 export const quickFilters = [
   'All',
   'Favorites',
-  'Made it',
   'Breakfast',
   'Lunch',
   'Dinner',
+  'Snack',
   'Dessert',
   'Meal Prep',
 ] as const;
@@ -53,16 +53,17 @@ export const recentRecipes: Recipe[] = [
   { id: 'tomato-soup', title: 'Tomato Soup', totalMinutes: 30, tags: ['soup', 'lunch'], favorite: false, made: false },
 ];
 
-/** Does a recipe pass the selected quick filter chip? */
-export function matchesQuickFilter(recipe: Recipe, filter: QuickFilter): boolean {
+/** Does a recipe pass the selected quick filter chip? Tag names compare case-insensitively. */
+export function matchesQuickFilter(
+  recipe: { favorite: boolean; tags: string[] },
+  filter: QuickFilter,
+): boolean {
   switch (filter) {
     case 'All':
       return true;
     case 'Favorites':
       return recipe.favorite;
-    case 'Made it':
-      return recipe.made;
     default:
-      return recipe.tags.includes(filter.toLowerCase());
+      return recipe.tags.some((t) => t.toLowerCase() === filter.toLowerCase());
   }
 }
