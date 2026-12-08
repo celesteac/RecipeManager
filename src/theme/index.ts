@@ -1,19 +1,23 @@
-// Colors and fonts taken from the "Recipe app page mockups" design canvas.
+// Happy Recipes palette: sage green on cream.
+// Matches the logo: sage #8FA67E, dark sage #4F6142, cream #F7F1E3.
+// Buttons use dark sage so cream text stays readable (6.6:1); the lighter
+// sage is for accents and illustrations, not text.
 export const colors = {
-  bg: '#F7F6F2',
-  surface: '#FFFFFF',
-  border: '#E3E2DC',
-  borderStrong: '#DAD8D0',
-  text: '#1A1C1B',
-  textMuted: '#5C625E',
-  textSoft: '#3D423F',
-  primary: '#2F6B4F',
-  primaryDark: '#1F4A36',
-  primaryTint: '#E6EFE9',
-  hover: '#F1F0EB',
-  placeholder: '#ECE9E1',
-  tagBg: '#FBEBD8',
-  tagText: '#7A400B',
+  bg: '#F7F1E3', // cream page background
+  surface: '#FFFDF7', // warm white cards and panels
+  border: '#E8E0CC',
+  borderStrong: '#DCD2BA',
+  text: '#1F2620',
+  textMuted: '#5E665C',
+  textSoft: '#3E463F',
+  primary: '#4F6142', // dark sage (logo)
+  primaryDark: '#3F4E35',
+  primaryTint: '#E3EAD9',
+  sage: '#8FA67E', // sage (logo),
+  hover: '#EFE8D6',
+  placeholder: '#EAE2CD',
+  tagBg: '#F3E6C6',
+  tagText: '#6B4E16',
 };
 
 // Font family names as registered by useFonts() in src/app/_layout.tsx.

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Recipe Manager",
-    "slug": "recipe-manager",
+    "name": "Happy Recipes",
+    "slug": "happy-recipes",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#627A54",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -19,6 +19,10 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
+      "name": "Happy Recipes",
+      "shortName": "Happy Recipes",
+      "themeColor": "#4F6142",
+      "backgroundColor": "#F7F1E3",
       "favicon": "./assets/favicon.png",
       "output": "single",
       "bundler": "metro"
@@ -27,7 +31,7 @@
       "expo-router",
       "expo-font"
     ],
-    "scheme": "recipemanager",
+    "scheme": "happyrecipes",
     "experiments": {
       "typedRoutes": true
     }
