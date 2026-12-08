@@ -9,11 +9,12 @@ export type IconName =
   | 'settings'
   | 'plus'
   | 'search'
-  | 'filters';
+  | 'filters'
+  | 'heart';
 
-type Props = { name: IconName; size?: number; color?: string };
+type Props = { name: IconName; size?: number; color?: string; filled?: boolean };
 
-export function Icon({ name, size = 20, color = 'currentColor' }: Props) {
+export function Icon({ name, size = 20, color = 'currentColor', filled }: Props) {
   const stroke = {
     stroke: color,
     strokeWidth: 2,
@@ -28,6 +29,13 @@ export function Icon({ name, size = 20, color = 'currentColor' }: Props) {
           <Path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" {...stroke} />
           <Path d="M5 17a3 3 0 0 1 3-3h11" {...stroke} />
         </>
+      )}
+      {name === 'heart' && (
+        <Path
+          d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"
+          {...stroke}
+          fill={filled ? color : 'none'}
+        />
       )}
       {name === 'chat' && <Path d="M4 5h16v11H9l-5 4z" {...stroke} />}
       {name === 'friends' && (
