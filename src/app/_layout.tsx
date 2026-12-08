@@ -6,12 +6,13 @@ import {
 } from '@expo-google-fonts/inter';
 import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { useFonts } from 'expo-font';
-import { Slot } from 'expo-router';
+import { Redirect, Slot, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppShell } from '@/components/AppShell';
+import { AuthProvider, useAuth } from '@/lib/auth';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
@@ -32,10 +33,29 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AppShell>
-        <Slot />
-      </AppShell>
+      <AuthProvider>
+        <AuthGate />
+      </AuthProvider>
       <StatusBar style="dark" />
     </SafeAreaProvider>
+  );
+}
+
+/**
+ * Signed out: only the sign-in page is reachable, without the app's sidebar or tabs.
+ * Signed in: the app shell, and /sign-in sends you home.
+ */
+function AuthGate() {
+  const { session, loading } = useAuth();
+  const pathname = usePathname();
+  const onSignIn = pathname === '/sign-in';
+
+  if (loading) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  if (!session) return onSignIn ? <Slot /> : <Redirect href="/sign-in" />;
+  if (onSignIn) return <Redirect href="/" />;
+  return (
+    <AppShell>
+      <Slot />
+    </AppShell>
   );
 }
