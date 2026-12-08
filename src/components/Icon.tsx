@@ -10,7 +10,14 @@ export type IconName =
   | 'plus'
   | 'search'
   | 'filters'
-  | 'heart';
+  | 'heart'
+  | 'check'
+  | 'send'
+  | 'share'
+  | 'printer'
+  | 'copy'
+  | 'grid'
+  | 'table';
 
 type Props = { name: IconName; size?: number; color?: string; filled?: boolean };
 
@@ -67,6 +74,29 @@ export function Icon({ name, size = 20, color = 'currentColor', filled }: Props)
           <Path d="M20 20l-4-4" {...stroke} />
         </>
       )}
+      {name === 'check' && <Path d="M5 12l5 5L20 7" {...stroke} />}
+      {name === 'send' && <Path d="M4 12l16-8-6 16-3-7z" {...stroke} />}
+      {name === 'share' && (
+        <>
+          <Path d="M12 3v12M7 8l5-5 5 5" {...stroke} />
+          <Path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" {...stroke} />
+        </>
+      )}
+      {name === 'printer' && (
+        <>
+          <Path d="M7 9V3h10v6" {...stroke} />
+          <Path d="M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" {...stroke} />
+          <Path d="M7 14h10v7H7z" {...stroke} />
+        </>
+      )}
+      {name === 'copy' && (
+        <>
+          <Path d="M9 9h11v11H9z" {...stroke} />
+          <Path d="M5 15H4V4h11v1" {...stroke} />
+        </>
+      )}
+      {name === 'grid' && <Path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" {...stroke} />}
+      {name === 'table' && <Path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" {...stroke} />}
       {name === 'filters' && <Path d="M4 6h16M7 12h10M10 18h4" {...stroke} />}
     </Svg>
   );

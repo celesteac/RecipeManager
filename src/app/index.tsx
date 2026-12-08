@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HoverLink } from '@/components/HoverLink';
 import { Icon } from '@/components/Icon';
-import { BookCard, Chip, Grid, RecipeCard } from '@/components/RecipeCards';
+import { Chip, Grid, RecipeCard, SampleBookCard } from '@/components/RecipeCards';
 import { matchesQuickFilter, quickFilters, recipeBooks, type QuickFilter } from '@/data/sampleData';
 import { useMyRecipes } from '@/lib/recipes';
 import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
@@ -80,7 +80,7 @@ export default function RecipesScreen() {
           {books.length > 0 ? (
             <Grid minItemWidth={220} gap={phone ? 12 : 16} columns={phone ? 2 : undefined}>
               {books.map((b) => (
-                <BookCard key={b.id} book={b} compact={phone} />
+                <SampleBookCard key={b.id} book={b} compact={phone} />
               ))}
             </Grid>
           ) : (

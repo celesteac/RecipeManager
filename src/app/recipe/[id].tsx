@@ -1,10 +1,298 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
+import { useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ComingSoon } from '@/components/ComingSoon';
-import { recentRecipes } from '@/data/sampleData';
+import { Icon } from '@/components/Icon';
+import { Tag } from '@/components/RecipeCards';
+import { Breadcrumb, Button, Page, Section, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
+import { recipeBooks } from '@/data/sampleData';
+import { useAuth } from '@/lib/auth';
+import { useSavedBook } from '@/lib/profile';
+import { cloneRecipe, formatIngredient, instructionSteps, useRecipe } from '@/lib/recipeDetail';
+import { colors, fonts } from '@/theme';
 
+/** Single recipe page. `?book=<id>` adds that book to the breadcrumb. */
 export default function RecipeScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const recipe = recentRecipes.find((r) => r.id === id);
-  return <ComingSoon title={recipe?.title ?? 'Recipe'} note="The single recipe view is coming soon." />;
+  const { id, book: bookId } = useLocalSearchParams<{ id: string; book?: string }>();
+  const { user } = useAuth();
+  const wide = useIsWide();
+  const { recipe, loading, error, toggleFavorite } = useRecipe(id);
+  const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [toast, setToast] = useState('');
+  const [copying, setCopying] = useState(false);
+
+  const { book: savedBook } = useSavedBook(bookId);
+  const book =
+    bookId === 'all' ? { id: 'all', name: 'All recipes' } : (recipeBooks.find((b) => b.id === bookId) ?? savedBook);
+  const crumbs: { label: string; href?: Href }[] = [{ label: 'Recipes', href: '/' }];
+  if (book) crumbs.push({ label: book.name, href: `/book/${book.id}` as Href });
+
+  if (loading) {
+    return (
+      <Page>
+        <Breadcrumb crumbs={crumbs} />
+        <Text style={styles.muted}>Loading recipe…</Text>
+      </Page>
+    );
+  }
+  if (!recipe) {
+    return (
+      <Page>
+        <Breadcrumb crumbs={[...crumbs, { label: 'Not found' }]} />
+        <Text style={styles.h1}>Recipe not found</Text>
+        <Text style={styles.muted}>
+          {error ? `Couldn’t load it: ${error}` : 'It may have been deleted, or it isn’t shared with you.'}
+        </Text>
+        <Link href="/" style={styles.link}>
+          Back to recipes
+        </Link>
+      </Page>
+    );
+  }
+
+  const isOwner = recipe.ownerId === user?.id;
+  const kitchen = recipe.mine?.fromKitchenOf;
+  const tags = recipe.mine?.tags ?? [];
+  const steps = instructionSteps(recipe.instructions);
+  const stats = [
+    { value: recipe.prepMinutes, label: 'Prep', unit: ' min' },
+    { value: recipe.cookMinutes, label: 'Cook', unit: ' min' },
+    { value: recipe.totalMinutes, label: 'Total', unit: ' min' },
+    { value: recipe.servings, label: 'Servings', unit: '' },
+  ].filter((s) => s.value != null && s.value !== '');
+  const nutrition = recipe.nutrition ? Object.entries(recipe.nutrition) : [];
+
+  const toggleIngredient = (i: number) => {
+    const next = new Set(checked);
+    if (next.has(i)) next.delete(i);
+    else next.add(i);
+    setChecked(next);
+  };
+
+  const copy = async () => {
+    setCopying(true);
+    try {
+      const newId = await cloneRecipe(recipe.id);
+      router.push(`/recipe/${newId}` as Href);
+    } catch (e) {
+      setToast(`Couldn’t copy it: ${(e as Error).message}`);
+    } finally {
+      setCopying(false);
+    }
+  };
+
+  const left = (
+    <View style={[styles.col, wide && { flex: 1 }]}>
+      <View style={styles.cover}>
+        <Icon name="book" size={26} color={colors.textMuted} />
+        <Text style={styles.coverText}>Cover photo</Text>
+      </View>
+      {stats.length > 0 && (
+        <View style={styles.stats}>
+          {stats.map((s) => (
+            <View key={s.label} style={styles.stat}>
+              <Text style={styles.statValue}>
+                {s.value}
+                {s.unit}
+              </Text>
+              <Text style={styles.statLabel}>{s.label}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      <Section title="Ingredients">
+        {recipe.ingredients.length === 0 ? (
+          <Text style={styles.muted}>No ingredients listed.</Text>
+        ) : (
+          <View>
+            {recipe.ingredients.map((ing, i) => {
+              const on = checked.has(i);
+              return (
+                <Pressable
+                  key={i}
+                  role="checkbox"
+                  aria-checked={on}
+                  onPress={() => toggleIngredient(i)}
+                  style={styles.ingredient}
+                >
+                  <View style={[styles.checkbox, on && styles.checkboxOn]}>
+                    {on && <Icon name="check" size={14} color={colors.surface} />}
+                  </View>
+                  <Text style={[styles.body, on && styles.struck]}>{formatIngredient(ing)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </Section>
+      {recipe.materials ? (
+        <Section title="Materials">
+          <Text style={styles.body}>{recipe.materials}</Text>
+        </Section>
+      ) : null}
+    </View>
+  );
+
+  const right = (
+    <View style={[styles.col, wide && { flex: 1.6 }]}>
+      <Section title="Instructions">
+        {steps.length === 0 ? (
+          <Text style={styles.muted}>No instructions yet.</Text>
+        ) : (
+          <View style={{ gap: 14 }}>
+            {steps.map((step, i) => (
+              <View key={i} style={styles.step}>
+                <View style={styles.stepNum}>
+                  <Text style={styles.stepNumText}>{i + 1}</Text>
+                </View>
+                <Text style={[styles.body, styles.stepText]}>{step}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </Section>
+      {recipe.notes ? (
+        <Section title="Notes">
+          <Text style={[styles.body, { lineHeight: 24 }]}>{recipe.notes}</Text>
+        </Section>
+      ) : null}
+      {nutrition.length > 0 && (
+        <Section title="Nutrition">
+          <Text style={styles.muted}>
+            {nutrition.map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v)}`).join(' · ')}
+          </Text>
+        </Section>
+      )}
+    </View>
+  );
+
+  return (
+    <Page>
+      <Breadcrumb crumbs={[...crumbs, { label: recipe.title }]} />
+
+      <View style={styles.header}>
+        <View style={{ gap: 8, flexShrink: 1 }}>
+          <View style={styles.tagRow}>
+            {tags.map((t) => (
+              <Tag key={t} label={t} />
+            ))}
+            <View style={styles.visibility}>
+              <Text style={styles.visibilityText}>{VISIBILITY[recipe.visibility]}</Text>
+            </View>
+          </View>
+          <Text role="heading" aria-level={1} style={[styles.h1, !wide && { fontSize: 28 }]}>
+            {recipe.title}
+          </Text>
+          <Text style={styles.muted}>
+            {kitchen ? (
+              <>
+                From the kitchen of <Text style={styles.strong}>{kitchen}</Text>
+                {' · '}
+              </>
+            ) : null}
+            {isOwner ? 'your recipe' : `by ${recipe.ownerName ?? 'another cook'}`}
+            {recipe.sourceUrl ? (
+              <>
+                {' · '}
+                <Text style={styles.link} role="link" onPress={() => Linking.openURL(recipe.sourceUrl!)}>
+                  original link
+                </Text>
+              </>
+            ) : null}
+          </Text>
+          {recipe.description ? <Text style={styles.body}>{recipe.description}</Text> : null}
+        </View>
+        <View style={styles.actions}>
+          {recipe.mine && (
+            <Button
+              label={recipe.mine.favorite ? 'Favorited' : 'Favorite'}
+              icon="heart"
+              iconFilled={recipe.mine.favorite}
+              onPress={toggleFavorite}
+            />
+          )}
+          {!isOwner && <Button label={copying ? 'Copying…' : 'Copy'} icon="copy" onPress={copy} disabled={copying} />}
+          <Button label="Share" icon="share" onPress={async () => setToast(await shareLink(`/recipe/${recipe.id}`, recipe.title))} />
+          {canPrint && <Button label="Export PDF" icon="printer" onPress={printPage} />}
+        </View>
+      </View>
+      {toast ? <Text style={styles.toast}>{toast}</Text> : null}
+      {error ? <Text style={styles.toast}>{error}</Text> : null}
+
+      <View style={[styles.columns, wide && { flexDirection: 'row', alignItems: 'flex-start' }]}>
+        {left}
+        {right}
+      </View>
+    </Page>
+  );
 }
+
+const VISIBILITY = { private: 'Private', friends: 'Friends', public: 'Public' } as const;
+
+const styles = StyleSheet.create({
+  h1: { fontFamily: fonts.headingBold, fontSize: 36, lineHeight: 40, color: colors.text },
+  body: { fontFamily: fonts.regular, fontSize: 15, color: colors.text },
+  muted: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
+  strong: { fontFamily: fonts.semibold, color: colors.text },
+  link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
+  toast: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
+
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  visibility: {
+    height: 22,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    backgroundColor: colors.primaryTint,
+    justifyContent: 'center',
+  },
+  visibilityText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.primaryDark },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, flexShrink: 1, maxWidth: '100%' },
+
+  columns: { gap: 20 },
+  col: { gap: 16, minWidth: 0 },
+  cover: {
+    height: 260,
+    borderRadius: 14,
+    backgroundColor: colors.placeholder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  coverText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textMuted },
+  stats: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+  },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 12 },
+  statValue: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
+  statLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
+
+  ingredient: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 38 },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 5,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  struck: { textDecorationLine: 'line-through', color: colors.textMuted },
+
+  step: { flexDirection: 'row', gap: 14 },
+  stepNum: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNumText: { fontFamily: fonts.bold, fontSize: 13, color: colors.primary },
+  stepText: { flex: 1, fontSize: 16, lineHeight: 25 },
+});
