@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { Tag } from '@/components/RecipeCards';
 import { Breadcrumb, Button, Page, Section, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useLibrary } from '@/lib/library';
@@ -108,6 +107,42 @@ export default function RecipeScreen() {
           </>
         )}
       </View>
+      {(kitchen || recipe.sourceUrl || tags.length > 0) && (
+        <View style={styles.about}>
+          {kitchen ? (
+            <Text style={styles.body}>
+              From the kitchen of <Text style={styles.strong}>{kitchen}</Text>
+            </Text>
+          ) : null}
+          {recipe.sourceUrl ? (
+            <Pressable
+              role="link"
+              aria-label={`Original recipe: ${recipe.sourceUrl}`}
+              onPress={() => Linking.openURL(recipe.sourceUrl!)}
+              style={styles.sourceRow}
+            >
+              <Icon name="link" size={18} color={colors.primary} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.sourceHost} numberOfLines={1}>
+                  {linkPreview(recipe.sourceUrl).host}
+                </Text>
+                <Text style={styles.sourcePath} numberOfLines={1}>
+                  {linkPreview(recipe.sourceUrl).path}
+                </Text>
+              </View>
+            </Pressable>
+          ) : null}
+          {tags.length > 0 && (
+            <View style={styles.bigTags} aria-label="Tags">
+              {tags.map((t) => (
+                <View key={t} style={styles.bigTag}>
+                  <Text style={styles.bigTagText}>{t}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
       {stats.length > 0 && (
         <View style={styles.stats}>
           {stats.map((s) => (
@@ -201,9 +236,6 @@ export default function RecipeScreen() {
       <View style={styles.header}>
         <View style={{ gap: 8, flexShrink: 1 }}>
           <View style={styles.tagRow}>
-            {tags.map((t) => (
-              <Tag key={t} label={t} />
-            ))}
             <View style={styles.visibility}>
               <Text style={styles.visibilityText}>{VISIBILITY[recipe.visibility]}</Text>
             </View>
@@ -211,23 +243,7 @@ export default function RecipeScreen() {
           <Text role="heading" aria-level={1} style={[styles.h1, !wide && { fontSize: 28 }]}>
             {recipe.title}
           </Text>
-          <Text style={styles.muted}>
-            {kitchen ? (
-              <>
-                From the kitchen of <Text style={styles.strong}>{kitchen}</Text>
-                {' · '}
-              </>
-            ) : null}
-            {isOwner ? 'your recipe' : `by ${recipe.ownerName ?? 'another cook'}`}
-            {recipe.sourceUrl ? (
-              <>
-                {' · '}
-                <Text style={styles.link} role="link" onPress={() => Linking.openURL(recipe.sourceUrl!)}>
-                  original link
-                </Text>
-              </>
-            ) : null}
-          </Text>
+          <Text style={styles.muted}>{isOwner ? 'Your recipe' : `By ${recipe.ownerName ?? 'another cook'}`}</Text>
           {recipe.description ? <Text style={styles.body}>{recipe.description}</Text> : null}
         </View>
         <View style={styles.actions}>
@@ -269,6 +285,17 @@ export default function RecipeScreen() {
   );
 }
 
+/** "https://www.budgetbytes.com/one-pot-pasta/" → { host: "budgetbytes.com", path: "/one-pot-pasta" }. */
+function linkPreview(url: string) {
+  try {
+    const u = new URL(url);
+    const path = decodeURIComponent(u.pathname + u.search).replace(/\/$/, '');
+    return { host: u.hostname.replace(/^www\./, ''), path: path || url };
+  } catch {
+    return { host: url, path: '' };
+  }
+}
+
 const VISIBILITY = { private: 'Private', friends: 'Friends', public: 'Public' } as const;
 
 const styles = StyleSheet.create({
@@ -281,6 +308,30 @@ const styles = StyleSheet.create({
 
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  about: {
+    gap: 12,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  sourceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+  },
+  sourceHost: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
+  sourcePath: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
+  bigTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  bigTag: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.tagBg, justifyContent: 'center' },
+  bigTagText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.tagText },
   visibility: {
     height: 22,
     paddingHorizontal: 8,

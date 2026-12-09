@@ -58,6 +58,7 @@ try {
   await page.getByText('Type it in yourself').click();
   await page.getByLabel('Title', { exact: true }).fill('UI Test Tacos');
   await page.getByLabel('Description').fill('Made by the browser test.');
+  await page.getByLabel('Source URL').fill('https://www.example.com/tacos/best-ever/');
   await page.getByLabel('Prep (minutes)').fill('15');
   await page.getByLabel('Total (minutes)').fill('35');
   await page.getByLabel('Servings').fill('4');
@@ -91,6 +92,8 @@ try {
   check('quantity parsed and formatted', await page.getByText('1½ lb ground beef').isVisible());
   check('sharing defaulted to Friends', await page.getByText('Friends', { exact: true }).first().isVisible());
   check('kitchen defaulted to the owner', await page.getByText('Tess').first().isVisible());
+  check('source link shows a preview', await page.getByText('example.com', { exact: true }).isVisible() && await page.getByText('/tacos/best-ever', { exact: true }).isVisible());
+  check('tags show in the large tag row', await page.getByLabel('Tags').getByText('Dinner').isVisible());
   const img = page.getByRole('img', { name: 'Photo of UI Test Tacos' });
   check('cover photo shows', await img.isVisible().catch(() => false));
   await shot('2-recipe-page');
