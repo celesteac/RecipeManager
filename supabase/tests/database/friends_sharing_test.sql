@@ -6,7 +6,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(55);
 
 -- Ana, Ben and Cy start as strangers; Dee will be deleted later.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -130,7 +130,7 @@ insert into ids select 'copy', public.clone_recipe((select id from ids where nam
 select is((select owner_id from public.recipes where id = (select id from ids where name = 'copy')),
   '00000000-0000-0000-0000-0000000000b2'::uuid, 'the copy belongs to Ben');
 select is((select visibility from public.recipes where id = (select id from ids where name = 'copy')),
-  'private', 'the copy starts private');
+  'friends', 'the copy follows Ben''s default sharing');
 select is((select from_kitchen_of from public.recipe_metadata
            where recipe_id = (select id from ids where name = 'copy')
              and user_id = '00000000-0000-0000-0000-0000000000b2'),
@@ -157,6 +157,29 @@ select lives_ok($$insert into public.recipe_book_recipes (book_id, recipe_id)
 select pg_temp.logout();
 select is((select count(*)::int from public.recipe_metadata m join public.recipes r on r.id = m.recipe_id
            where m.user_id <> r.owner_id), 0, 'nobody has metadata on someone else''s recipe');
+select pg_temp.login('00000000-0000-0000-0000-0000000000b2');
+
+-- Default sharing: Cy shares new recipes publicly by default.
+select pg_temp.logout();
+update public.profiles set default_visibility = 'public' where id = '00000000-0000-0000-0000-0000000000c3';
+-- Cy is friends with Ben (from the requests above), so Cy can copy Ben's copy.
+select pg_temp.login('00000000-0000-0000-0000-0000000000b2');
+update public.recipes set visibility = 'friends' where id = (select id from ids where name = 'copy');
+select pg_temp.login('00000000-0000-0000-0000-0000000000c3');
+insert into ids select 'copy_of_copy', public.clone_recipe((select id from ids where name = 'copy'));
+select is((select visibility from public.recipes where id = (select id from ids where name = 'copy_of_copy')),
+  'public', 'a copy uses the copier''s default sharing');
+select is((select from_kitchen_of from public.recipe_metadata
+           where recipe_id = (select id from ids where name = 'copy_of_copy')),
+  'Ben', 'a copy of a copy credits the person it was copied from');
+insert into ids select 'cy_soup', public.save_recipe('{"title": "Cy soup"}');
+insert into ids select 'cy_secret', public.save_recipe('{"title": "Cy secret", "visibility": "private"}');
+select is((select visibility from public.recipes where id = (select id from ids where name = 'cy_soup')),
+  'public', 'a new recipe with no sharing given uses my default');
+select is((select visibility from public.recipes where id = (select id from ids where name = 'cy_secret')),
+  'private', 'a sharing choice on the recipe wins over the default');
+-- Cy's copy also points at Ana's cover; remove it so the cleanup tests below see Ben's copy as the last user.
+delete from public.recipes where id = (select id from ids where name = 'copy_of_copy');
 select pg_temp.login('00000000-0000-0000-0000-0000000000b2');
 
 -- Ana edits her original: the copy doesn't change.

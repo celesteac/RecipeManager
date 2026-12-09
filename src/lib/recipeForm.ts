@@ -82,7 +82,7 @@ function draftToRows(items: IngredientDraft[]): IngredientRow[] {
   return out;
 }
 
-export function emptyDraft(fromKitchenOf = ''): RecipeDraft {
+export function emptyDraft(fromKitchenOf = '', visibility: Visibility = 'friends'): RecipeDraft {
   return {
     id: null,
     title: '',
@@ -93,7 +93,7 @@ export function emptyDraft(fromKitchenOf = ''): RecipeDraft {
     cookMinutes: '',
     totalMinutes: '',
     servings: '',
-    visibility: 'friends',
+    visibility,
     materials: '',
     instructions: '',
     notes: '',

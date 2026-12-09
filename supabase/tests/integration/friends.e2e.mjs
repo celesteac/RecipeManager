@@ -134,7 +134,9 @@ try {
   await card.getByRole('button', { name: 'Copy to my recipes' }).click();
   await page.getByText('Copied · Open').waitFor();
   const { data: copies } = await admin.from('recipes').select('id, owner_id, visibility, cloned_from_id').eq('owner_id', tess.id).eq('title', 'Shakshuka');
-  check('copy belongs to Tess and starts private', copies?.length === 1 && copies[0].visibility === 'private', JSON.stringify(copies));
+  check('copy belongs to Tess and follows her default sharing', copies?.length === 1 && copies[0].visibility === 'friends', JSON.stringify(copies));
+  const { data: credit } = await admin.from('recipe_metadata').select('from_kitchen_of').eq('user_id', tess.id).eq('recipe_id', copies?.[0]?.id).single();
+  check('copy credits the person it was copied from', credit?.from_kitchen_of === 'Sam Test', JSON.stringify(credit));
 
   await page.getByRole('button', { name: '✓ Friends ▾' }).click();
   await page.getByText('Remove friend').waitFor();
@@ -153,7 +155,29 @@ try {
 
   await page.goto(`${app}/user/${joanna.id}`);
   await page.getByRole('heading', { name: 'Joanna Park' }).waitFor();
-  check('requested profile shows Request sent', await page.getByText('Request sent').isVisible());
+  check('requested profile shows Friend request sent', await page.getByText('Friend request sent').isVisible());
+  await shot('profile-request-sent', false);
+
+  // --- Settings: default sharing ---------------------------------------
+  await page.goto(`${app}/settings`);
+  await page.getByRole('radio', { name: 'Public' }).click();
+  await page.getByText(/Saved/).waitFor();
+  const { data: me } = await admin.from('profiles').select('default_visibility').eq('id', tess.id).single();
+  check('Settings saves default sharing', me?.default_visibility === 'public', JSON.stringify(me));
+  await shot('settings', false);
+  await page.goto(`${app}/add-recipe`);
+  await page.getByText('Type it in yourself').click();
+  check('new recipe form starts with the default sharing', (await page.getByRole('radio', { name: 'Public' }).getAttribute('aria-checked')) === 'true');
+  await page.goto(`${app}/user/${priya.id}`);
+  await page.getByTestId('recipe-card').filter({ hasText: 'Chana Masala' }).getByRole('button', { name: 'Copy to my recipes' }).click();
+  await page.getByText('Copied · Open').waitFor();
+  const { data: pc } = await admin.from('recipes').select('visibility').eq('owner_id', tess.id).eq('title', 'Chana Masala').single();
+  check('a copy uses the new default', pc?.visibility === 'public', JSON.stringify(pc));
+
+  // --- Profile circle and sign out --------------------------------------
+  await page.getByRole('link', { name: /Your profile/ }).click();
+  await page.getByRole('button', { name: 'Sign out' }).waitFor();
+  check('profile circle opens your profile, which has Sign out', page.url().endsWith('/profile'));
 
   // --- Remove a friend from the Friends page ---------------------------
   await page.goto(`${app}/friends`);

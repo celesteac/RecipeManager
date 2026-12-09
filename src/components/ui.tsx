@@ -32,6 +32,8 @@ type ButtonProps = {
   primary?: boolean;
   /** Red, for destructive actions like Delete. */
   danger?: boolean;
+  /** Light red with red text, for gentle undo actions like Cancel request. */
+  dangerSoft?: boolean;
   small?: boolean;
   disabled?: boolean;
   /** Pass `href` for a link that looks like a button, or `onPress` for an action. */
@@ -40,20 +42,23 @@ type ButtonProps = {
 };
 
 /** The mockups' `.btn` (outlined) and `.btn.pri` (filled dark sage). */
-export function Button({ label, icon, iconFilled, primary, danger, small, disabled, href, onPress }: ButtonProps) {
-  const fg = primary ? colors.bg : danger ? '#FFFFFF' : colors.text;
+export function Button({ label, icon, iconFilled, primary, danger, dangerSoft, small, disabled, href, onPress }: ButtonProps) {
+  const fg = primary ? colors.bg : danger ? '#FFFFFF' : dangerSoft ? colors.danger : colors.text;
   const style = ({ hovered, pressed }: { hovered: boolean; pressed: boolean }) => [
     styles.btn,
     small && styles.btnSmall,
     primary && styles.btnPrimary,
     danger && styles.btnDanger,
+    dangerSoft && styles.btnDangerSoft,
     (hovered || pressed) &&
       !disabled &&
       (primary
         ? { backgroundColor: colors.primaryDark }
         : danger
           ? { backgroundColor: colors.dangerDark, borderColor: colors.dangerDark }
-          : { backgroundColor: colors.hover }),
+          : dangerSoft
+            ? { backgroundColor: colors.dangerTintHover }
+            : { backgroundColor: colors.hover }),
     disabled && { opacity: 0.5 },
   ];
   const content = (
@@ -162,6 +167,7 @@ const styles = StyleSheet.create({
   btnSmall: { height: 34, paddingHorizontal: 12 },
   btnPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
   btnDanger: { backgroundColor: colors.danger, borderColor: colors.danger },
+  btnDangerSoft: { backgroundColor: colors.dangerTint, borderColor: colors.dangerTint },
   btnText: { fontFamily: fonts.semibold, fontSize: 14 },
 
   crumbs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },

@@ -92,12 +92,15 @@ export function RelationshipActions({
   onChange,
   onError,
   small,
+  onProfile,
 }: {
   userId: string;
   relationship: Relationship;
   onChange: (next: Relationship) => void;
   onError?: (message: string) => void;
   small?: boolean;
+  /** Profile header: "Friend request sent" and a light red Cancel. */
+  onProfile?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const run = async (action: () => Promise<Relationship | void>, fallback: Relationship) => {
@@ -116,8 +119,14 @@ export function RelationshipActions({
   if (relationship === 'outgoing') {
     return (
       <View style={styles.inline}>
-        <Text style={styles.pending}>Request sent</Text>
-        <Button label="Cancel" small={small} disabled={busy} onPress={() => run(() => removeFriend(userId), 'none')} />
+        <Text style={styles.pending}>{onProfile ? 'Friend request sent' : 'Request sent'}</Text>
+        <Button
+          label="Cancel"
+          small={small}
+          dangerSoft={onProfile}
+          disabled={busy}
+          onPress={() => run(() => removeFriend(userId), 'none')}
+        />
       </View>
     );
   }

@@ -491,7 +491,7 @@ function nutritionKeys(n: Record<string, unknown> | null) {
   return [...base, ...extra];
 }
 
-const VISIBILITY_HINT: Record<Visibility, string> = {
+export const VISIBILITY_HINT: Record<Visibility, string> = {
   private: 'Only you can see it.',
   friends: 'Your friends can see and copy it.',
   public: 'Public recipes can be copied by anyone.',
@@ -582,7 +582,7 @@ function Chip({ label, on, dashed, onPress }: { label: string; on?: boolean; das
   );
 }
 
-function Segmented<T extends string>({
+export function Segmented<T extends string>({
   options,
   value,
   onChange,

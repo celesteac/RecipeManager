@@ -111,6 +111,7 @@ export default function UserProfileScreen() {
             <RelationshipActions
               userId={profile.id}
               relationship={profile.relationship}
+              onProfile
               onChange={() => reload()}
               onError={setMessage}
             />

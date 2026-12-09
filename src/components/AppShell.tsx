@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAuth } from '@/lib/auth';
 import { useLibrary } from '@/lib/library';
+import { useMyProfile } from '@/lib/profile';
 import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
 import { HoverLink } from './HoverLink';
 import { Icon, type IconName } from './Icon';
@@ -42,14 +44,33 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Small circle with your first initial; opens your profile. */
+function ProfileCircle() {
+  const { user } = useAuth();
+  const { profile } = useMyProfile();
+  const name = profile?.displayName || (user?.user_metadata?.display_name as string | undefined) || user?.email || '?';
+  return (
+    <HoverLink
+      href="/profile"
+      aria-label={`Your profile (${name})`}
+      style={({ hovered }) => [styles.profileCircle, hovered && { backgroundColor: colors.primaryDark }]}
+    >
+      <Text style={styles.profileCircleText}>{name[0]?.toUpperCase()}</Text>
+    </HoverLink>
+  );
+}
+
 function Sidebar() {
   const pathname = usePathname();
   const { books } = useLibrary();
   return (
     <View style={styles.sidebar}>
-      <HoverLink href="/" style={() => styles.brand}>
-          <Logo width={184} />
+      <View style={styles.topRow}>
+        <HoverLink href="/" style={() => styles.brand}>
+          <Logo width={150} />
         </HoverLink>
+        <ProfileCircle />
+      </View>
 
       <HoverLink href="/add-recipe"
           style={({ hovered }) => [styles.addButton, hovered && { backgroundColor: colors.primaryDark }]}
@@ -162,6 +183,16 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  profileCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileCircleText: { fontFamily: fonts.bold, fontSize: 16, color: colors.bg },
   addButton: {
     height: 44,
     borderRadius: 10,

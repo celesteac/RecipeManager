@@ -136,14 +136,14 @@ select is((select count(*)::int from public.recipes where id = (select id from i
   0, 'a stranger cannot see a friends-only recipe');
 
 -- ---------------------------------------------------------------------
--- Copying keeps subheadings; copies start private
+-- Copying keeps subheadings; copies follow the copier's default sharing
 -- ---------------------------------------------------------------------
 select pg_temp.login('00000000-0000-0000-0000-0000000000b2');
 insert into ids select 'copy', public.clone_recipe((select id from ids where name = 'soup'));
 select is((select section from public.recipe_ingredients where recipe_id = (select id from ids where name = 'copy')),
   'Garnish', 'clone_recipe copies ingredient subheadings');
 select is((select visibility from public.recipes where id = (select id from ids where name = 'copy')),
-  'private', 'copies start private');
+  'friends', 'copies follow the copier''s default sharing (friends)');
 
 -- ---------------------------------------------------------------------
 -- Cover image
