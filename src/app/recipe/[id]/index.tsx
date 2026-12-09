@@ -1,12 +1,12 @@
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { Tag } from '@/components/RecipeCards';
 import { Breadcrumb, Button, Page, Section, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useLibrary } from '@/lib/library';
+import { deleteRecipe } from '@/lib/recipeForm';
 import { cloneRecipe, formatIngredient, instructionSteps, useRecipe } from '@/lib/recipeDetail';
 import { colors, fonts } from '@/theme';
 
@@ -19,6 +19,8 @@ export default function RecipeScreen() {
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [toast, setToast] = useState('');
   const [copying, setCopying] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const library = useLibrary();
   const book = bookId === 'all' ? { id: 'all', name: 'All recipes' } : bookId ? library.findBook(bookId) : undefined;
@@ -80,11 +82,30 @@ export default function RecipeScreen() {
     }
   };
 
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await deleteRecipe(recipe.id);
+      await library.reload();
+      router.replace((book ? `/book/${book.id}` : '/') as Href);
+    } catch (e) {
+      setToast(`Couldn’t delete it: ${(e as Error).message}`);
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
+
   const left = (
     <View style={[styles.col, wide && { flex: 1 }]}>
       <View style={styles.cover}>
-        <Icon name="book" size={26} color={colors.textMuted} />
-        <Text style={styles.coverText}>Cover photo</Text>
+        {recipe.coverUrl ? (
+          <Image source={{ uri: recipe.coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={`Photo of ${recipe.title}`} />
+        ) : (
+          <>
+            <Icon name="book" size={26} color={colors.textMuted} />
+            <Text style={styles.coverText}>{isOwner ? 'Add a cover photo with Edit' : 'No photo'}</Text>
+          </>
+        )}
       </View>
       {stats.length > 0 && (
         <View style={styles.stats}>
@@ -106,9 +127,15 @@ export default function RecipeScreen() {
           <View>
             {recipe.ingredients.map((ing, i) => {
               const on = checked.has(i);
+              const newGroup = (ing.section ?? null) !== (i > 0 ? recipe.ingredients[i - 1].section ?? null : null);
               return (
+                <View key={i}>
+                {newGroup && ing.section ? (
+                  <Text role="heading" aria-level={3} style={[styles.groupTitle, i > 0 && { marginTop: 10 }]}>
+                    {ing.section}
+                  </Text>
+                ) : null}
                 <Pressable
-                  key={i}
                   role="checkbox"
                   aria-checked={on}
                   onPress={() => toggleIngredient(i)}
@@ -119,6 +146,7 @@ export default function RecipeScreen() {
                   </View>
                   <Text style={[styles.body, on && styles.struck]}>{formatIngredient(ing)}</Text>
                 </Pressable>
+                </View>
               );
             })}
           </View>
@@ -170,36 +198,44 @@ export default function RecipeScreen() {
       <Breadcrumb crumbs={[...crumbs, { label: recipe.title }]} />
 
       <View style={styles.header}>
-        <View style={{ gap: 8, flexShrink: 1 }}>
-          <View style={styles.tagRow}>
-            {tags.map((t) => (
-              <Tag key={t} label={t} />
-            ))}
+        <View style={styles.titleBlock}>
+          {tags.length > 0 && (
+            <View style={styles.bigTags} aria-label="Tags">
+              {tags.map((t) => (
+                <View key={t} style={styles.bigTag}>
+                  <Text style={styles.bigTagText}>{t}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          <Text role="heading" aria-level={1} style={[styles.h1, !wide && { fontSize: 28 }]}>
+            {recipe.title}
+          </Text>
+          <View style={styles.metaRow}>
+            <Text style={styles.small}>{isOwner ? 'Your recipe' : `By ${recipe.ownerName ?? 'another cook'}`}</Text>
             <View style={styles.visibility}>
               <Text style={styles.visibilityText}>{VISIBILITY[recipe.visibility]}</Text>
             </View>
           </View>
-          <Text role="heading" aria-level={1} style={[styles.h1, !wide && { fontSize: 28 }]}>
-            {recipe.title}
-          </Text>
-          <Text style={styles.muted}>
-            {kitchen ? (
-              <>
-                From the kitchen of <Text style={styles.strong}>{kitchen}</Text>
-                {' · '}
-              </>
-            ) : null}
-            {isOwner ? 'your recipe' : `by ${recipe.ownerName ?? 'another cook'}`}
-            {recipe.sourceUrl ? (
-              <>
-                {' · '}
-                <Text style={styles.link} role="link" onPress={() => Linking.openURL(recipe.sourceUrl!)}>
-                  original link
-                </Text>
-              </>
-            ) : null}
-          </Text>
-          {recipe.description ? <Text style={styles.body}>{recipe.description}</Text> : null}
+          {kitchen ? (
+            <Text style={styles.kitchen}>
+              From the kitchen of <Text style={styles.strong}>{kitchen}</Text>
+            </Text>
+          ) : null}
+          {recipe.sourceUrl ? (
+            <Text style={styles.sourceLine} numberOfLines={1}>
+              Original recipe:{' '}
+              <Text
+                role="link"
+                aria-label={`Original recipe: ${recipe.sourceUrl}`}
+                onPress={() => Linking.openURL(recipe.sourceUrl!)}
+                style={styles.sourceLink}
+              >
+                {linkPreview(recipe.sourceUrl)}
+              </Text>
+            </Text>
+          ) : null}
+          {recipe.description ? <Text style={[styles.body, { marginTop: 4 }]}>{recipe.description}</Text> : null}
         </View>
         <View style={styles.actions}>
           {recipe.mine && (
@@ -213,11 +249,22 @@ export default function RecipeScreen() {
               }}
             />
           )}
+          {isOwner && <Button label="Edit" icon="edit" href={`/recipe/${recipe.id}/edit` as Href} />}
           {!isOwner && <Button label={copying ? 'Copying…' : 'Copy'} icon="copy" onPress={copy} disabled={copying} />}
           <Button label="Share" icon="share" onPress={async () => setToast(await shareLink(`/recipe/${recipe.id}`, recipe.title))} />
           {canPrint && <Button label="Export PDF" icon="printer" onPress={printPage} />}
+          {isOwner && !confirmDelete && <Button label="Delete" icon="trash" onPress={() => setConfirmDelete(true)} />}
         </View>
       </View>
+      {confirmDelete && (
+        <View style={styles.confirm} role="alert">
+          <Text style={[styles.body, { flex: 1, minWidth: 200 }]}>
+            Delete “{recipe.title}”? This removes it for everyone it’s shared with and from all recipe books. It can’t be undone.
+          </Text>
+          <Button label="Keep it" small onPress={() => setConfirmDelete(false)} disabled={deleting} />
+          <Button label={deleting ? 'Deleting…' : 'Delete recipe'} small danger icon="trash" onPress={remove} disabled={deleting} />
+        </View>
+      )}
       {toast ? <Text style={styles.toast}>{toast}</Text> : null}
       {error ? <Text style={styles.toast}>{error}</Text> : null}
 
@@ -227,6 +274,17 @@ export default function RecipeScreen() {
       </View>
     </Page>
   );
+}
+
+/** "https://www.budgetbytes.com/one-pot-pasta/" → "budgetbytes.com/one-pot-pasta". */
+function linkPreview(url: string) {
+  try {
+    const u = new URL(url);
+    const path = decodeURIComponent(u.pathname + u.search).replace(/\/$/, '');
+    return u.hostname.replace(/^www\./, '') + path;
+  } catch {
+    return url;
+  }
 }
 
 const VISIBILITY = { private: 'Private', friends: 'Friends', public: 'Public' } as const;
@@ -240,7 +298,15 @@ const styles = StyleSheet.create({
   toast: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
 
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  titleBlock: { gap: 6, flexShrink: 1, flexGrow: 1, flexBasis: 420, minWidth: 0 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  small: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
+  kitchen: { fontFamily: fonts.regular, fontSize: 16, color: colors.textSoft, marginTop: 4 },
+  sourceLine: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
+  sourceLink: { fontFamily: fonts.semibold, color: colors.primary, textDecorationLine: 'underline' },
+  bigTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  bigTag: { height: 30, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.tagBg, justifyContent: 'center' },
+  bigTagText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.tagText },
   visibility: {
     height: 22,
     paddingHorizontal: 8,
@@ -249,11 +315,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   visibilityText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.primaryDark },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, flexShrink: 1, maxWidth: '100%' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, flexShrink: 1, maxWidth: '100%', marginLeft: 'auto' },
 
   columns: { gap: 20 },
   col: { gap: 16, minWidth: 0 },
+  confirm: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#F6E0DC',
+  },
+  groupTitle: { fontFamily: fonts.headingSemibold, fontSize: 15, color: colors.primaryDark, paddingVertical: 4 },
   cover: {
+    overflow: 'hidden',
     height: 260,
     borderRadius: 14,
     backgroundColor: colors.placeholder,

@@ -42,3 +42,4 @@ yarn-error.*
 
 # env files (secrets)
 .env
+supabase/functions/.local-ca.pem

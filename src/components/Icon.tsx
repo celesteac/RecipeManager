@@ -17,7 +17,15 @@ export type IconName =
   | 'printer'
   | 'copy'
   | 'grid'
-  | 'table';
+  | 'table'
+  | 'link'
+  | 'camera'
+  | 'file'
+  | 'close'
+  | 'edit'
+  | 'trash'
+  | 'up'
+  | 'down';
 
 type Props = { name: IconName; size?: number; color?: string; filled?: boolean };
 
@@ -98,6 +106,24 @@ export function Icon({ name, size = 20, color = 'currentColor', filled }: Props)
       {name === 'grid' && <Path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" {...stroke} />}
       {name === 'table' && <Path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" {...stroke} />}
       {name === 'filters' && <Path d="M4 6h16M7 12h10M10 18h4" {...stroke} />}
+      {name === 'link' && (
+        <>
+          <Path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1" {...stroke} />
+          <Path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" {...stroke} />
+        </>
+      )}
+      {name === 'camera' && (
+        <>
+          <Path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" {...stroke} />
+          <Circle cx="12" cy="13" r="3.5" {...stroke} />
+        </>
+      )}
+      {name === 'file' && <Path d="M6 3h9l4 4v14H6z" {...stroke} />}
+      {name === 'close' && <Path d="M6 6l12 12M18 6L6 18" {...stroke} />}
+      {name === 'edit' && <Path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" {...stroke} />}
+      {name === 'trash' && <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" {...stroke} />}
+      {name === 'up' && <Path d="M6 15l6-6 6 6" {...stroke} />}
+      {name === 'down' && <Path d="M6 9l6 6 6-6" {...stroke} />}
     </Svg>
   );
 }
