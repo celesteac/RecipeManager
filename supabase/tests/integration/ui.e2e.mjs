@@ -92,7 +92,13 @@ try {
   check('quantity parsed and formatted', await page.getByText('1½ lb ground beef').isVisible());
   check('sharing defaulted to Friends', await page.getByText('Friends', { exact: true }).first().isVisible());
   check('kitchen defaulted to the owner', await page.getByText('Tess').first().isVisible());
-  check('source link shows a preview', await page.getByText('example.com', { exact: true }).isVisible() && await page.getByText('/tacos/best-ever', { exact: true }).isVisible());
+  check('source link shows a preview', await page.getByText('example.com/tacos/best-ever', { exact: true }).isVisible());
+  check('"Original recipe" label before the link', await page.getByText('Original recipe:').isVisible());
+  {
+    const vp = page.viewportSize();
+    const edit = await page.getByText('Edit', { exact: true }).first().boundingBox();
+    check('action buttons sit on the right', !!edit && edit.x > vp.width / 2);
+  }
   check('tags show in the large tag row', await page.getByLabel('Tags').getByText('Dinner').isVisible());
   const img = page.getByRole('img', { name: 'Photo of UI Test Tacos' });
   check('cover photo shows', await img.isVisible().catch(() => false));

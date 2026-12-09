@@ -107,42 +107,6 @@ export default function RecipeScreen() {
           </>
         )}
       </View>
-      {(kitchen || recipe.sourceUrl || tags.length > 0) && (
-        <View style={styles.about}>
-          {kitchen ? (
-            <Text style={styles.body}>
-              From the kitchen of <Text style={styles.strong}>{kitchen}</Text>
-            </Text>
-          ) : null}
-          {recipe.sourceUrl ? (
-            <Pressable
-              role="link"
-              aria-label={`Original recipe: ${recipe.sourceUrl}`}
-              onPress={() => Linking.openURL(recipe.sourceUrl!)}
-              style={styles.sourceRow}
-            >
-              <Icon name="link" size={18} color={colors.primary} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.sourceHost} numberOfLines={1}>
-                  {linkPreview(recipe.sourceUrl).host}
-                </Text>
-                <Text style={styles.sourcePath} numberOfLines={1}>
-                  {linkPreview(recipe.sourceUrl).path}
-                </Text>
-              </View>
-            </Pressable>
-          ) : null}
-          {tags.length > 0 && (
-            <View style={styles.bigTags} aria-label="Tags">
-              {tags.map((t) => (
-                <View key={t} style={styles.bigTag}>
-                  <Text style={styles.bigTagText}>{t}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-      )}
       {stats.length > 0 && (
         <View style={styles.stats}>
           {stats.map((s) => (
@@ -234,17 +198,44 @@ export default function RecipeScreen() {
       <Breadcrumb crumbs={[...crumbs, { label: recipe.title }]} />
 
       <View style={styles.header}>
-        <View style={{ gap: 8, flexShrink: 1 }}>
-          <View style={styles.tagRow}>
+        <View style={styles.titleBlock}>
+          {tags.length > 0 && (
+            <View style={styles.bigTags} aria-label="Tags">
+              {tags.map((t) => (
+                <View key={t} style={styles.bigTag}>
+                  <Text style={styles.bigTagText}>{t}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          <Text role="heading" aria-level={1} style={[styles.h1, !wide && { fontSize: 28 }]}>
+            {recipe.title}
+          </Text>
+          <View style={styles.metaRow}>
+            <Text style={styles.small}>{isOwner ? 'Your recipe' : `By ${recipe.ownerName ?? 'another cook'}`}</Text>
             <View style={styles.visibility}>
               <Text style={styles.visibilityText}>{VISIBILITY[recipe.visibility]}</Text>
             </View>
           </View>
-          <Text role="heading" aria-level={1} style={[styles.h1, !wide && { fontSize: 28 }]}>
-            {recipe.title}
-          </Text>
-          <Text style={styles.muted}>{isOwner ? 'Your recipe' : `By ${recipe.ownerName ?? 'another cook'}`}</Text>
-          {recipe.description ? <Text style={styles.body}>{recipe.description}</Text> : null}
+          {kitchen ? (
+            <Text style={styles.kitchen}>
+              From the kitchen of <Text style={styles.strong}>{kitchen}</Text>
+            </Text>
+          ) : null}
+          {recipe.sourceUrl ? (
+            <Text style={styles.sourceLine} numberOfLines={1}>
+              Original recipe:{' '}
+              <Text
+                role="link"
+                aria-label={`Original recipe: ${recipe.sourceUrl}`}
+                onPress={() => Linking.openURL(recipe.sourceUrl!)}
+                style={styles.sourceLink}
+              >
+                {linkPreview(recipe.sourceUrl)}
+              </Text>
+            </Text>
+          ) : null}
+          {recipe.description ? <Text style={[styles.body, { marginTop: 4 }]}>{recipe.description}</Text> : null}
         </View>
         <View style={styles.actions}>
           {recipe.mine && (
@@ -285,14 +276,14 @@ export default function RecipeScreen() {
   );
 }
 
-/** "https://www.budgetbytes.com/one-pot-pasta/" → { host: "budgetbytes.com", path: "/one-pot-pasta" }. */
+/** "https://www.budgetbytes.com/one-pot-pasta/" → "budgetbytes.com/one-pot-pasta". */
 function linkPreview(url: string) {
   try {
     const u = new URL(url);
     const path = decodeURIComponent(u.pathname + u.search).replace(/\/$/, '');
-    return { host: u.hostname.replace(/^www\./, ''), path: path || url };
+    return u.hostname.replace(/^www\./, '') + path;
   } catch {
-    return { host: url, path: '' };
+    return url;
   }
 }
 
@@ -307,30 +298,14 @@ const styles = StyleSheet.create({
   toast: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
 
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  about: {
-    gap: 12,
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  sourceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  sourceHost: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
-  sourcePath: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
-  bigTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  bigTag: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.tagBg, justifyContent: 'center' },
+  titleBlock: { gap: 6, flexShrink: 1, flexGrow: 1, flexBasis: 420, minWidth: 0 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  small: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
+  kitchen: { fontFamily: fonts.regular, fontSize: 16, color: colors.textSoft, marginTop: 4 },
+  sourceLine: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
+  sourceLink: { fontFamily: fonts.semibold, color: colors.primary, textDecorationLine: 'underline' },
+  bigTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  bigTag: { height: 30, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.tagBg, justifyContent: 'center' },
   bigTagText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.tagText },
   visibility: {
     height: 22,
@@ -340,7 +315,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   visibilityText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.primaryDark },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, flexShrink: 1, maxWidth: '100%' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, flexShrink: 1, maxWidth: '100%', marginLeft: 'auto' },
 
   columns: { gap: 20 },
   col: { gap: 16, minWidth: 0 },
