@@ -13,11 +13,14 @@ EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
 EXPO_PUBLIC_SUPABASE_ANON_KEY=$(npx supabase status -o json | node -pe "JSON.parse(require('fs').readFileSync(0)).ANON_KEY") \
   npx expo export --platform web --output-dir /tmp/weblocal
 npm run test:ui -- /tmp/weblocal
+node supabase/tests/integration/covers-drag.e2e.mjs /tmp/weblocal
 ```
 
 - `database/recipes_test.sql`: pgTAP tests, each run inside a rolled-back transaction.
 - `integration/recipes.integration.mjs`: API-level test with three throwaway users
   (two friends and a stranger) and a fixture recipe site for the import function.
 - `integration/ui.e2e.mjs`: adds, edits and deletes a recipe in the real web build.
+- `integration/covers-drag.e2e.mjs`: cover photos on cards and table rows, and dragging
+  ingredients into a new order (mouse on desktop, touch on a phone).
 - `integration/functions.env` lets the import function read the fixture site on the
   Docker host. It is only for local tests; never set it on the hosted project.

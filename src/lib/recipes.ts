@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from './auth';
+import { signedImageUrls } from './images';
 import { supabase } from './supabase';
 
 /** What a recipe card on the home page needs. */
@@ -16,6 +17,8 @@ export type RecipeSummary = {
   ownerId: string;
   /** When the signed-in user saved it (ISO string). */
   savedAt: string;
+  /** Signed URL for the cover photo, if it has one. */
+  coverUrl: string | null;
 };
 
 export type Visibility = 'private' | 'friends' | 'public';
@@ -34,6 +37,7 @@ type Row = {
     servings: string | null;
     visibility: Visibility;
     owner_id: string;
+    recipe_images: { role: string; images: { storage_path: string } | null }[];
   } | null;
   recipe_tags: { tags: { name: string } | null }[];
 };
@@ -59,7 +63,7 @@ export function useMyRecipes() {
     const { data, error } = await supabase
       .from('recipe_metadata')
       .select(
-        'is_favorite, from_kitchen_of, saved_at, recipes(id, title, total_minutes, servings, visibility, owner_id), recipe_tags(tags(name))',
+        'is_favorite, from_kitchen_of, saved_at, recipes(id, title, total_minutes, servings, visibility, owner_id, recipe_images(role, images(storage_path))), recipe_tags(tags(name))',
       )
       .eq('user_id', user.id)
       .order('saved_at', { ascending: false })
@@ -69,21 +73,27 @@ export function useMyRecipes() {
       setError(error.message);
     } else {
       setError(null);
+      const rows = (data ?? []).filter((row) => row.recipes);
+      // One request signs every cover on the page.
+      const coverPath = (row: Row) =>
+        row.recipes!.recipe_images.find((ri) => ri.role === 'cover')?.images?.storage_path ?? null;
+      const urls = await signedImageUrls(
+        rows.map(coverPath).filter((p): p is string => !!p),
+      );
       setRecipes(
-        (data ?? [])
-          .filter((row) => row.recipes)
-          .map((row) => ({
-            id: row.recipes!.id,
-            title: row.recipes!.title,
-            totalMinutes: row.recipes!.total_minutes,
-            favorite: row.is_favorite,
-            servings: row.recipes!.servings,
-            fromKitchenOf: row.from_kitchen_of,
-            visibility: row.recipes!.visibility,
-            ownerId: row.recipes!.owner_id,
-            savedAt: row.saved_at,
-            tags: row.recipe_tags.map((rt) => rt.tags?.name).filter((n): n is string => !!n),
-          })),
+        rows.map((row) => ({
+          id: row.recipes!.id,
+          title: row.recipes!.title,
+          totalMinutes: row.recipes!.total_minutes,
+          favorite: row.is_favorite,
+          servings: row.recipes!.servings,
+          fromKitchenOf: row.from_kitchen_of,
+          visibility: row.recipes!.visibility,
+          ownerId: row.recipes!.owner_id,
+          savedAt: row.saved_at,
+          coverUrl: urls[coverPath(row) ?? ''] ?? null,
+          tags: row.recipe_tags.map((rt) => rt.tags?.name).filter((n): n is string => !!n),
+        })),
       );
     }
     setLoading(false);

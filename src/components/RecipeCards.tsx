@@ -1,6 +1,6 @@
 import { type Href } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { LibraryBook } from '@/lib/library';
 import type { RecipeSummary } from '@/lib/recipes';
@@ -86,7 +86,7 @@ export function LibraryBookCard({ book, compact }: { book: LibraryBook; compact?
   );
 }
 
-/** A recipe card: cream photo area over a sage strip with the title, time and tags. */
+/** A recipe card: cover photo (or a cream placeholder) over a sage strip with the title, time and tags. */
 export function RecipeCard({ recipe, showTime = true }: { recipe: RecipeSummary; showTime?: boolean }) {
   return (
     <HoverLink
@@ -95,7 +95,16 @@ export function RecipeCard({ recipe, showTime = true }: { recipe: RecipeSummary;
     >
       <View>
         <View style={styles.recipePhoto}>
-          <Text style={styles.recipePhotoText}>Photo</Text>
+          {recipe.coverUrl ? (
+            <Image
+              source={{ uri: recipe.coverUrl }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+              accessibilityLabel={`Photo of ${recipe.title}`}
+            />
+          ) : (
+            <Text style={styles.recipePhotoText}>Photo</Text>
+          )}
         </View>
         {recipe.favorite && (
           <View style={styles.favBadge} aria-label="Favorite">
@@ -174,7 +183,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
   },
-  recipePhoto: { height: 130, backgroundColor: colors.placeholder, alignItems: 'center', justifyContent: 'center' },
+  recipePhoto: { height: 130, overflow: 'hidden', backgroundColor: colors.placeholder, alignItems: 'center', justifyContent: 'center' },
   recipePhotoText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSoft },
   recipeBody: { paddingTop: 10, paddingHorizontal: 12, paddingBottom: 12, gap: 6 },
   recipeTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },

@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { HoverButton } from '@/components/HoverButton';
 import { HoverLink } from '@/components/HoverLink';
@@ -186,7 +186,9 @@ function RecipeTable({ recipes, bookId, wide }: { recipes: RecipeSummary[]; book
                   href={`/recipe/${r.id}?book=${bookId}` as Href}
                   style={({ hovered }) => [styles.nameCell, hovered && { opacity: 0.75 }]}
                 >
-                  <View style={styles.thumb} aria-hidden />
+                  <View style={styles.thumb} aria-hidden>
+                    {r.coverUrl && <Image source={{ uri: r.coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
+                  </View>
                   <Text style={styles.nameText} numberOfLines={1}>
                     {r.title}
                   </Text>
@@ -294,7 +296,7 @@ const styles = StyleSheet.create({
   th: { fontFamily: fonts.bold, fontSize: 12, color: colors.textMuted },
   td: { fontFamily: fonts.regular, fontSize: 14, color: colors.text },
   nameCell: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  thumb: { width: 36, height: 36, borderRadius: 6, backgroundColor: colors.sage },
+  thumb: { width: 36, height: 36, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.sage },
   nameText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text, flexShrink: 1 },
   tagCell: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
 
