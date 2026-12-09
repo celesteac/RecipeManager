@@ -435,3 +435,29 @@ grant all on public.images_to_delete to service_role;
 -- Anything already orphaned before this migration (only images older
 -- than a day, so nothing being uploaded right now).
 select public.queue_unused_images();
+
+-- ---------------------------------------------------------------------
+-- 8. Metadata and books: own recipes only.
+-- ---------------------------------------------------------------------
+-- Rows like this can't be made through the app, but clear any that exist.
+delete from public.recipe_metadata m
+using public.recipes r
+where r.id = m.recipe_id and m.user_id <> r.owner_id;   -- cascades to recipe_tags
+delete from public.recipe_book_recipes br
+using public.recipe_books b, public.recipes r
+where b.id = br.book_id and r.id = br.recipe_id and b.owner_id <> r.owner_id;
+
+drop policy "recipe_metadata: add own" on public.recipe_metadata;
+create policy "recipe_metadata: add own, my recipes only" on public.recipe_metadata
+  for insert to authenticated
+  with check (user_id = (select auth.uid()) and public.is_recipe_owner(recipe_id));
+-- recipe_tags rows need a recipe_metadata row (composite FK), so tags
+-- follow the same rule.
+
+drop policy "recipe_book_recipes: add" on public.recipe_book_recipes;
+create policy "recipe_book_recipes: add my recipes" on public.recipe_book_recipes
+  for insert to authenticated
+  with check (exists (select 1 from public.recipe_books b
+                      where b.id = book_id and b.owner_id = (select auth.uid()))
+              and public.is_recipe_owner(recipe_id));
+

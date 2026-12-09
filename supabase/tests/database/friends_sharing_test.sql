@@ -6,7 +6,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(44);
 
 -- Ana, Ben and Cy start as strangers; Dee will be deleted later.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -118,6 +118,24 @@ select results_eq($$select image_id, role from public.recipe_images where recipe
 select is((select count(*)::int from public.recipe_ingredients where recipe_id = (select id from ids where name = 'copy')),
   1, 'ingredients are copied');
 
+-- Ben can't favorite, tag or book Ana's recipe: he has to copy it.
+select throws_ok($$insert into public.recipe_metadata (user_id, recipe_id, is_favorite)
+                   values ('00000000-0000-0000-0000-0000000000b2', (select id from ids where name = 'friends_recipe'), true)$$,
+  '42501', null, 'cannot favorite someone else''s recipe');
+insert into ids select 'ben_book', gen_random_uuid();
+insert into public.recipe_books (id, owner_id, name)
+values ((select id from ids where name = 'ben_book'), '00000000-0000-0000-0000-0000000000b2', 'Ben book');
+select throws_ok($$insert into public.recipe_book_recipes (book_id, recipe_id)
+                   values ((select id from ids where name = 'ben_book'), (select id from ids where name = 'friends_recipe'))$$,
+  '42501', null, 'cannot add someone else''s recipe to your book');
+select lives_ok($$insert into public.recipe_book_recipes (book_id, recipe_id)
+                  values ((select id from ids where name = 'ben_book'), (select id from ids where name = 'copy'))$$,
+  'can add your copy to your book');
+select pg_temp.logout();
+select is((select count(*)::int from public.recipe_metadata m join public.recipes r on r.id = m.recipe_id
+           where m.user_id <> r.owner_id), 0, 'nobody has metadata on someone else''s recipe');
+select pg_temp.login('00000000-0000-0000-0000-0000000000b2');
+
 -- Ana edits her original: the copy doesn't change.
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select public.save_recipe(jsonb_build_object('id', (select id from ids where name = 'friends_recipe'),
@@ -188,6 +206,8 @@ set constraints all deferred;
 select pg_temp.logout();
 select ok(not exists (select 1 from public.images where id = (select id from ids where name = 'gallery_img')),
   'deleting a recipe deletes a gallery photo nothing else uses');
+select ok(exists (select 1 from public.recipes where id = (select id from ids where name = 'copy')),
+  'deleting the original keeps the copy');
 select ok(exists (select 1 from public.images where id = (select id from ids where name = 'new_img')),
   'but keeps a cover that a friend''s copy still uses');
 
