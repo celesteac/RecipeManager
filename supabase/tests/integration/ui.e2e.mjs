@@ -74,7 +74,7 @@ try {
   await page.getByLabel('Ingredient 4 name', { exact: true }).fill('tomato');
   await page.getByLabel('Ingredient 4 note', { exact: true }).fill('diced');
   await page.getByText('Dinner', { exact: true }).click();
-  await page.getByLabel('Steps').fill('1. Brown the beef.\n2. Warm the tortillas.\n3. Fill and top with salsa.');
+  await page.getByLabel('Steps').fill('Brown the beef.\nWarm the tortillas.\nFill and top with salsa.');
 
   const chooser = page.waitForEvent('filechooser');
   await page.getByText('Add photo').click();
@@ -109,14 +109,25 @@ try {
   await title.fill('UI Test Tacos, edited');
   await page.getByRole('radio', { name: 'Public' }).click();
   await page.getByRole('button', { name: 'Move ingredient 2 up', exact: true }).click();
+  // Enter in an ingredient adds the next row and focuses it.
+  await page.getByLabel('Ingredient 4 note', { exact: true }).press('Enter');
+  await page.keyboard.type('2');
+  check('Enter in an ingredient adds a new row with focus', (await page.getByLabel('Ingredient 5 quantity', { exact: true }).inputValue()) === '2');
+  await page.getByLabel('Ingredient 5 name', { exact: true }).fill('limes');
+  await page.getByText('+ Nutrition').click();
+  await page.getByLabel('Calories').fill('520 kcal');
+  await page.getByLabel('Protein').fill('31 g');
   await shot('3-edit');
-  await page.getByText('Save changes').first().click();
+  await page.keyboard.press('ControlOrMeta+s');
   await page.waitForURL(recipeUrl, { timeout: 15000 });
+  check('Ctrl/Cmd+S saves', true);
   await page.getByText('UI Test Tacos, edited').first().waitFor();
   check('edit saved the new title', true);
   check('edit saved visibility', await page.getByText('Public', { exact: true }).first().isVisible());
   const order = await page.getByRole('checkbox').allInnerTexts();
   check('edit saved the new ingredient order', order[0]?.includes('tortillas'), order.join(' | '));
+  check('row added with Enter was saved', order.some((t) => t.includes('2 limes')), order.join(' | '));
+  check('nutrition saved', await page.getByText(/calories: 520 kcal/).isVisible());
 
   // --- Validation -------------------------------------------------------
   await page.getByText('Edit', { exact: true }).click();
@@ -126,10 +137,13 @@ try {
   await page.getByText('Cancel').first().click();
   await page.waitForURL(recipeUrl);
 
-  // --- Delete -----------------------------------------------------------
-  await page.getByText('Delete', { exact: true }).click();
+  // --- Delete (keyboard shortcut on the edit page) ------------------------
+  await page.getByText('Edit', { exact: true }).click();
+  await page.getByLabel('Title', { exact: true }).waitFor();
+  await page.keyboard.press('ControlOrMeta+Shift+Backspace');
+  check('Ctrl/Cmd+Shift+Backspace asks to delete', await page.getByText('Delete for good?').isVisible());
   await shot('4-delete-confirm');
-  await page.getByText('Delete recipe').click();
+  await page.getByText('Delete recipe', { exact: true }).last().click();
   await page.waitForURL(`${app}/`, { timeout: 15000 });
   await page.waitForTimeout(1000);
   check('deleted recipe is gone from the home page', !(await page.getByText('UI Test Tacos, edited').isVisible()));

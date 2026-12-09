@@ -76,17 +76,24 @@ export default function EditRecipeScreen() {
     <View style={styles.confirm}>
       <Text style={styles.body}>Delete for good?</Text>
       <Button label="Keep it" small onPress={() => setConfirm(false)} disabled={deleting} />
-      <Button label={deleting ? 'Deleting…' : 'Delete recipe'} small primary icon="trash" onPress={remove} disabled={deleting} />
+      <Button label={deleting ? 'Deleting…' : 'Delete recipe'} small danger icon="trash" onPress={remove} disabled={deleting} />
       {error ? <Text style={[styles.body, { color: colors.heart }]}>{error}</Text> : null}
     </View>
   ) : (
-    <Button label="Delete recipe" icon="trash" onPress={() => setConfirm(true)} />
+    <Button label="Delete recipe" icon="trash" danger onPress={() => setConfirm(true)} />
   );
 
   return (
     <Page>
       <Breadcrumb crumbs={[{ label: 'Recipes', href: '/' }, { label: draft.title, href: recipeHref }, { label: 'Edit' }]} />
-      <RecipeForm mode="edit" initial={draft} cancelHref={recipeHref} footerStart={deleteControls} />
+      <RecipeForm
+        mode="edit"
+        initial={draft}
+        cancelHref={recipeHref}
+        footerStart={deleteControls}
+        onDeleteShortcut={() => setConfirm(true)}
+        onEscape={() => setConfirm(false)}
+      />
     </Page>
   );
 }

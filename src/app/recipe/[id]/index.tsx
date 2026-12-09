@@ -255,7 +255,7 @@ export default function RecipeScreen() {
             Delete “{recipe.title}”? This removes it for everyone it’s shared with and from all recipe books. It can’t be undone.
           </Text>
           <Button label="Keep it" small onPress={() => setConfirmDelete(false)} disabled={deleting} />
-          <Button label={deleting ? 'Deleting…' : 'Delete recipe'} small primary icon="trash" onPress={remove} disabled={deleting} />
+          <Button label={deleting ? 'Deleting…' : 'Delete recipe'} small danger icon="trash" onPress={remove} disabled={deleting} />
         </View>
       )}
       {toast ? <Text style={styles.toast}>{toast}</Text> : null}

@@ -16,6 +16,8 @@ export const colors = {
   sage: '#8FA67E', // sage (logo): recipe card bottoms
   onPrimaryMuted: '#DDE5D4', // secondary text on dark sage
   heart: '#B3261E', // favorite hearts
+  danger: '#B3261E', // delete buttons (white text 6.5:1)
+  dangerDark: '#8C1D17',
   hover: '#EFE8D6',
   placeholder: '#EAE2CD',
   tagBg: '#F3E6C6',

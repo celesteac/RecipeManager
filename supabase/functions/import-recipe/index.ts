@@ -2,7 +2,7 @@
 //
 // POST { "url": "https://…" }
 //   → { recipe: { title, description, prep_minutes, cook_minutes, total_minutes,
-//                 servings, instructions, nutrition, source_url, image_url },
+//                 servings, instructions, notes, nutrition, source_url, image_url },
 //       ingredients: [{ section, quantity, unit, name, note }] }
 //
 // POST { "action": "image", "url": "https://…/photo.jpg" }
@@ -164,6 +164,7 @@ async function importRecipe(url: string) {
       total_minutes: durationMinutes(node.totalTime),
       servings: servings(node.recipeYield),
       instructions: instructions(node.recipeInstructions),
+      notes: extractNotes(html),
       nutrition: nutrition(node.nutrition),
       source_url: page.url.toString(),
       image_url: imageUrl(node.image, page.url),
@@ -245,10 +246,9 @@ function servings(v: unknown): string | null {
   return items.reduce((a, b) => (b.length > a.length ? b : a));
 }
 
-/** Steps as a numbered markdown list (HowToSection groups are flattened). */
+/** Steps, one per line (HowToSection groups are flattened). The app numbers them. */
 function instructions(v: unknown): string | null {
   const lines: string[] = [];
-  let n = 0;
   const walk = (x: unknown) => {
     if (x == null) return;
     if (Array.isArray(x)) return x.forEach(walk);
@@ -256,7 +256,7 @@ function instructions(v: unknown): string | null {
       // One big string: split into sentences-per-line if it has newlines.
       for (const part of x.split(/\r?\n|<br\s*\/?>|<\/p>/i)) {
         const t = cleanText(part).replace(/^\d+[.)]\s*/, '');
-        if (t) lines.push(`${++n}. ${t}`);
+        if (t) lines.push(t);
       }
       return;
     }
@@ -267,11 +267,49 @@ function instructions(v: unknown): string | null {
       }
       if (o.itemListElement) return walk(o.itemListElement);
       const t = cleanText(String(o.text ?? o.name ?? ''));
-      if (t) lines.push(`${++n}. ${t}`);
+      if (t) lines.push(t);
     }
   };
   walk(v);
   return lines.length ? lines.join('\n') : null;
+}
+
+/**
+ * schema.org has no field for recipe notes, so this reads the notes box
+ * of the common WordPress recipe plugins (WP Recipe Maker, Tasty Recipes,
+ * Create by Mediavine) from the page HTML. Returns plain text, one line
+ * per paragraph or list item, or null.
+ */
+export function extractNotes(html: string): string | null {
+  const m = html.match(
+    /<(div|section)\b[^>]*class\s*=\s*["'][^"']*\b(wprm-recipe-notes(?!-)|tasty-recipes-notes(?!-)|mv-create-notes(?!-))[^"']*["'][^>]*>/i,
+  );
+  if (!m || m.index == null) return null;
+  // Walk to the matching closing tag, counting nested tags of the same name.
+  const tag = m[1].toLowerCase();
+  const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi');
+  re.lastIndex = m.index + m[0].length;
+  let depth = 1;
+  let end = html.length;
+  for (let t = re.exec(html); t; t = re.exec(html)) {
+    depth += t[1] ? -1 : 1;
+    if (depth === 0) {
+      end = t.index;
+      break;
+    }
+  }
+  const inner = html
+    .slice(m.index + m[0].length, end)
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<h[1-6][^>]*>\s*notes?\s*:?\s*<\/h[1-6]>/i, '') // the box's own "Notes" heading
+    .replace(/<li[^>]*>/gi, '\n• ')
+    .replace(/<(br|\/p|\/div|\/h[1-6])\s*\/?>/gi, '\n');
+  const text = inner
+    .split('\n')
+    .map((l) => cleanText(l))
+    .filter((l) => l && l !== '•' && !/^notes?:?$/i.test(l))
+    .join('\n');
+  return text ? text.slice(0, 4000) : null;
 }
 
 function nutrition(v: unknown): Record<string, string> | null {

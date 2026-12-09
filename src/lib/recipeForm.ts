@@ -393,6 +393,7 @@ type ImportResult = {
     total_minutes: number | null;
     servings: string | null;
     instructions: string | null;
+    notes: string | null;
     nutrition: Record<string, unknown> | null;
     source_url: string;
     image_url: string | null;
@@ -423,13 +424,14 @@ export async function importFromUrl(url: string, d: RecipeDraft): Promise<{ draf
   const str = (n: number | null) => (n == null ? '' : String(n));
   const ingredients = rowsToDraft(data.ingredients);
   const count = data.ingredients.length;
-  const steps = (r.instructions ?? '').split('\n').filter((l) => /^\d+\./.test(l)).length;
+  const steps = (r.instructions ?? '').split('\n').filter((l) => l.trim()).length;
   const parts = [
     'the title',
     r.image_url && 'photo',
     (r.prep_minutes || r.cook_minutes || r.total_minutes) && 'times',
     `${count} ingredient${count === 1 ? '' : 's'}`,
     `${steps} step${steps === 1 ? '' : 's'}`,
+    r.notes && 'notes',
   ].filter(Boolean);
   return {
     draft: {
@@ -442,6 +444,7 @@ export async function importFromUrl(url: string, d: RecipeDraft): Promise<{ draf
       totalMinutes: str(r.total_minutes),
       servings: r.servings ?? '',
       instructions: r.instructions ?? '',
+      notes: r.notes ?? d.notes,
       nutrition: r.nutrition,
       ingredients: ingredients.length ? ingredients : d.ingredients,
       cover: r.image_url ? { kind: 'remote', url: r.image_url, previewUrl: r.image_url } : d.cover,

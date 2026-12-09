@@ -143,7 +143,8 @@ try {
     check('import maps times', r.prep_minutes === 10 && r.cook_minutes === 20 && r.total_minutes === 30, r);
     check('import picks the longer yield text', r.servings === '4 servings', r.servings);
     check('import cleans HTML from the description', r.description === 'Creamy, one pot, 30 minutes.', r.description);
-    check('import numbers the steps across sections', r.instructions === '1. Boil the penne.\n2. Brown the chicken.\n3. Stir in the cream and garlic.', r.instructions);
+    check('import lists the steps one per line across sections', r.instructions === 'Boil the penne.\nBrown the chicken.\nStir in the cream and garlic.', r.instructions);
+    check('import reads the recipe plugin\'s notes box', r.notes === 'Use thighs for juicier meat.\n• Swap cream for milk & butter.', r.notes);
     check('import keeps nutrition', r.nutrition?.calories === '610 kcal' && r.nutrition?.protein === '38 g', r.nutrition);
     const ings = imp.data.ingredients;
     check('import splits ingredient lines', ings[0].quantity === 1 && ings[0].unit === 'lb' && ings[0].name === 'chicken breast' && ings[0].note === 'cubed', ings[0]);

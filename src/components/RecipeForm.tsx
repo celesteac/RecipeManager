@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
@@ -30,10 +30,17 @@ type Props = {
   /** Edit page: the Delete button at the bottom. */
   footerStart?: ReactNode;
   onAddAnother?: () => void;
+  /** Edit page: ⌘/Ctrl+Shift+Backspace asks to delete. */
+  onDeleteShortcut?: () => void;
+  /** Escape pressed (closes the delete confirmation). */
+  onEscape?: () => void;
 };
 
+const isMac = Platform.OS === 'web' && typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+const MOD = isMac ? '⌘' : 'Ctrl';
+
 /** The add/edit recipe form from the web mockups: import bar, then two columns. */
-export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnother }: Props) {
+export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnother, onDeleteShortcut, onEscape }: Props) {
   const { user } = useAuth();
   const library = useLibrary();
   const wide = useIsWide();
@@ -47,8 +54,16 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [newTag, setNewTag] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
-  const [extra, setExtra] = useState({ materials: !!initial.materials });
+  const [extra, setExtra] = useState({ materials: !!initial.materials, nutrition: !!initial.nutrition });
+  /** Row to focus once it mounts (new rows from Enter or the add buttons). */
+  const [focusKey, setFocusKey] = useState<string | null>(null);
 
+  const setNutrition = (key: string, value: string) =>
+    setD((prev) => {
+      const next: Record<string, unknown> = { ...(prev.nutrition ?? {}), [key]: value };
+      if (!value.trim()) delete next[key];
+      return { ...prev, nutrition: Object.keys(next).length ? next : null };
+    });
   const set = <K extends keyof RecipeDraft>(k: K, v: RecipeDraft[K]) => setD((prev) => ({ ...prev, [k]: v }));
   const setIng = (i: number, patch: Partial<IngredientDraft>) =>
     setD((prev) => ({ ...prev, ingredients: prev.ingredients.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
@@ -60,6 +75,21 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
       [list[i], list[j]] = [list[j], list[i]];
       return { ...prev, ingredients: list };
     });
+  /** Insert a blank ingredient after row i (or at the end) and focus it. */
+  const addIngAfter = (i?: number) => {
+    const row = blankIngredient();
+    setD((prev) => {
+      const list = [...prev.ingredients];
+      list.splice(i == null ? list.length : i + 1, 0, row);
+      return { ...prev, ingredients: list };
+    });
+    setFocusKey(row.key);
+  };
+  const addHeading = () => {
+    const h = blankHeading();
+    setD((prev) => ({ ...prev, ingredients: [...prev.ingredients, h, blankIngredient()] }));
+    setFocusKey(h.key);
+  };
   const removeIng = (i: number) =>
     setD((prev) => ({
       ...prev,
@@ -132,6 +162,28 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
       setSaving(false);
     }
   };
+
+  // Keyboard shortcuts (web). A ref keeps the handler pointing at the latest save().
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && !e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveRef.current();
+      } else if (mod && e.shiftKey && (e.key === 'Backspace' || e.key === 'Delete') && onDeleteShortcut) {
+        e.preventDefault();
+        onDeleteShortcut();
+      } else if (e.key === 'Escape') {
+        onEscape?.();
+      }
+    };
+    // Capture phase, so text fields can't swallow the shortcut first.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onDeleteShortcut, onEscape]);
 
   const actions = (
     <View style={styles.row8}>
@@ -223,7 +275,7 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
   const right = (
     <View style={[styles.col, wide && { flex: 1.6 }]}>
       <Section>
-        <SectionHead title="Ingredients" hint="Paste a list into a name to split it. Subheadings group them, like “Sauce”." />
+        <SectionHead title="Ingredients" hint={Platform.OS === 'web' ? 'Enter adds the next ingredient. Paste a list into a name to split it.' : 'Paste a list into a name to split it.'} />
         {wide && (
           <View style={styles.ingHead} aria-hidden>
             <Text style={[styles.colLabel, { width: 64 }]}>Qty</Text>
@@ -241,6 +293,8 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
                   aria-label={`Subheading ${i + 1}`}
                   value={ing.name}
                   onChangeText={(v) => setIng(i, { name: v })}
+                  autoFocus={ing.key === focusKey}
+                  onSubmitEditing={() => addIngAfter(i)}
                   placeholder="Subheading, e.g. Sauce"
                   placeholderTextColor={colors.textMuted}
                   style={[styles.input, styles.small, styles.headingInput]}
@@ -251,10 +305,10 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
               </View>
             ) : (
             <View key={ing.key} style={[styles.ingRow, !wide && styles.ingRowNarrow]}>
-              <TextInput aria-label={`Ingredient ${i + 1} quantity`} value={ing.quantity} onChangeText={(v) => setIng(i, { quantity: v })} placeholder="Qty" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, { width: 64 }]} />
-              <TextInput aria-label={`Ingredient ${i + 1} unit`} value={ing.unit} onChangeText={(v) => setIng(i, { unit: v })} placeholder="Unit" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, { width: 84 }]} />
-              <TextInput aria-label={`Ingredient ${i + 1} name`} value={ing.name} onChangeText={(v) => pasteIntoName(i, v)} placeholder="Ingredient" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, wide ? { flex: 2, minWidth: 0 } : styles.fullRow]} />
-              <TextInput aria-label={`Ingredient ${i + 1} note`} value={ing.note} onChangeText={(v) => setIng(i, { note: v })} placeholder="Note" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, wide ? { flex: 1.4, minWidth: 0 } : { flex: 1, minWidth: 0 }]} />
+              <TextInput autoFocus={ing.key === focusKey} onSubmitEditing={() => addIngAfter(i)} aria-label={`Ingredient ${i + 1} quantity`} value={ing.quantity} onChangeText={(v) => setIng(i, { quantity: v })} placeholder="Qty" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, { width: 64 }]} />
+              <TextInput onSubmitEditing={() => addIngAfter(i)} aria-label={`Ingredient ${i + 1} unit`} value={ing.unit} onChangeText={(v) => setIng(i, { unit: v })} placeholder="Unit" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, { width: 84 }]} />
+              <TextInput onSubmitEditing={() => addIngAfter(i)} aria-label={`Ingredient ${i + 1} name`} value={ing.name} onChangeText={(v) => pasteIntoName(i, v)} placeholder="Ingredient" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, wide ? { flex: 2, minWidth: 0 } : styles.fullRow]} />
+              <TextInput onSubmitEditing={() => addIngAfter(i)} aria-label={`Ingredient ${i + 1} note`} value={ing.note} onChangeText={(v) => setIng(i, { note: v })} placeholder="Note" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, wide ? { flex: 1.4, minWidth: 0 } : { flex: 1, minWidth: 0 }]} />
               <IconButton icon="up" label={`Move ingredient ${i + 1} up`} onPress={() => moveIng(i, -1)} disabled={i === 0} />
               <IconButton icon="down" label={`Move ingredient ${i + 1} down`} onPress={() => moveIng(i, 1)} disabled={i === d.ingredients.length - 1} />
               <IconButton icon="close" label={`Remove ingredient ${i + 1}`} onPress={() => removeIng(i)} />
@@ -263,16 +317,16 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
           )}
         </View>
         <View style={styles.row8}>
-          <Pressable role="button" onPress={() => set('ingredients', [...d.ingredients, blankIngredient()])} style={styles.textBtn}>
+          <Pressable role="button" onPress={() => addIngAfter()} style={styles.textBtn}>
             <Text style={styles.textBtnLabel}>+ Add ingredient</Text>
           </Pressable>
-          <Pressable role="button" onPress={() => set('ingredients', [...d.ingredients, blankHeading(), blankIngredient()])} style={styles.textBtn}>
+          <Pressable role="button" onPress={addHeading} style={styles.textBtn}>
             <Text style={styles.textBtnLabel}>+ Add subheading</Text>
           </Pressable>
         </View>
       </Section>
       <Section>
-        <SectionHead title="Instructions" hint="Markdown. One step per line." />
+        <SectionHead title="Instructions" hint="One step per line. Step numbers are added for you." />
         <View style={styles.toolbar}>
           <View style={{ flex: 1 }} />
           <Segmented<'write' | 'preview'>
@@ -301,20 +355,39 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
             )}
           </View>
         ) : (
-          <Field label="Steps" value={d.instructions} onChange={(v) => set('instructions', v)} placeholder={'1. Preheat the oven…\n2. …'} multiline rows={8} mono />
+          <Field label="Steps" value={d.instructions} onChange={(v) => set('instructions', v)} placeholder={'Preheat the oven to 400°F.\nSeason the chicken with salt and pepper.\nRoast for 25 minutes.'} multiline rows={8} />
         )}
       </Section>
       <Section title="Notes">
         <Field label="Notes" value={d.notes} onChange={(v) => set('notes', v)} placeholder="Tips, swaps, what you changed" multiline rows={3} />
-        {extra.materials ? (
+        {extra.materials && (
           <Field label="Materials" value={d.materials} onChange={(v) => set('materials', v)} placeholder="Sheet pan, 10-inch skillet…" multiline rows={2} />
-        ) : (
+        )}
+        {(!extra.materials || !extra.nutrition) && (
           <View style={[styles.chips, { alignItems: 'center' }]}>
             <Text style={styles.hint}>Add a section:</Text>
-            <Chip label="+ Materials" onPress={() => setExtra({ materials: true })} />
+            {!extra.materials && <Chip label="+ Materials" onPress={() => setExtra((x) => ({ ...x, materials: true }))} />}
+            {!extra.nutrition && <Chip label="+ Nutrition" onPress={() => setExtra((x) => ({ ...x, nutrition: true }))} />}
           </View>
         )}
       </Section>
+      {extra.nutrition && (
+        <Section>
+          <SectionHead title="Nutrition" hint="Per serving. Optional." />
+          <View style={styles.row10}>
+            {nutritionKeys(d.nutrition).map((k) => (
+              <View key={k} style={{ flexBasis: 140, flexGrow: 1 }}>
+                <Field
+                  label={NUTRITION_LABELS[k] ?? k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())}
+                  value={String(d.nutrition?.[k] ?? '')}
+                  onChange={(v) => setNutrition(k, v)}
+                  placeholder={NUTRITION_PLACEHOLDERS[k] ?? ''}
+                />
+              </View>
+            ))}
+          </View>
+        </Section>
+      )}
     </View>
   );
 
@@ -377,13 +450,45 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
         </View>
       )}
       <View style={styles.footer}>
-        <View style={{ flex: 1 }}>{footerStart}</View>
+        <View style={{ flex: 1, alignItems: 'flex-start' }}>{footerStart}</View>
         <Button label="Cancel" href={cancelHref} />
         {mode === 'add' && onAddAnother && <Button label="Save and add another" onPress={() => save(true)} disabled={saving} />}
         <Button label={saving ? 'Saving…' : mode === 'add' ? 'Save recipe' : 'Save changes'} primary onPress={() => save()} disabled={saving} />
       </View>
+      {Platform.OS === 'web' && (
+        <Text style={[styles.hint, { textAlign: 'right' }]}>
+          Shortcuts: {MOD}+S save · Enter in an ingredient adds another
+          {onDeleteShortcut ? ` · ${MOD}+Shift+Backspace delete` : ''}
+        </Text>
+      )}
     </View>
   );
+}
+
+// Standard nutrition fields, named like the schema.org keys the importer produces.
+const NUTRITION_LABELS: Record<string, string> = {
+  calories: 'Calories',
+  protein: 'Protein',
+  carbohydrate: 'Carbs',
+  fat: 'Fat',
+  fiber: 'Fiber',
+  sugar: 'Sugar',
+  sodium: 'Sodium',
+};
+const NUTRITION_PLACEHOLDERS: Record<string, string> = {
+  calories: '450 kcal',
+  protein: '30 g',
+  carbohydrate: '40 g',
+  fat: '18 g',
+  fiber: '5 g',
+  sugar: '6 g',
+  sodium: '800 mg',
+};
+/** The standard fields, then any others the recipe already has (e.g. saturated_fat from an import). */
+function nutritionKeys(n: Record<string, unknown> | null) {
+  const base = Object.keys(NUTRITION_LABELS);
+  const extra = Object.keys(n ?? {}).filter((k) => !base.includes(k) && k !== 'serving_size');
+  return [...base, ...extra];
 }
 
 const VISIBILITY_HINT: Record<Visibility, string> = {
