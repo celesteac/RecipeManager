@@ -16,6 +16,8 @@ npm run test:ui -- /tmp/weblocal
 ```
 
 - `database/recipes_test.sql`: pgTAP tests, each run inside a rolled-back transaction.
+- `database/friends_sharing_test.sql`: friend search and requests, copying a friend's recipe,
+  shared cover photos and image cleanup.
 - `integration/recipes.integration.mjs`: API-level test with three throwaway users
   (two friends and a stranger) and a fixture recipe site for the import function.
 - `integration/ui.e2e.mjs`: adds, edits and deletes a recipe in the real web build.
