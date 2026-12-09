@@ -7,6 +7,8 @@
 --   2. Unfriending also removes the recipe_shares between the two people.
 --   3. RPCs: search_users, friend_list, send_friend_request,
 --      respond_friend_request, remove_friend.
+--   9. Profile pages for other people: user_profile, profile_recipes,
+--      profile_books (only what you're allowed to see).
 --
 -- Copying a friend's recipe (celeste's rules)
 --   4. clone_recipe makes a static copy owned by the new user that never
@@ -97,6 +99,26 @@ as $$
   ), 'none');
 $$;
 
+-- How many friends we have in common.
+create function public.mutual_friend_count(other uuid)
+returns int
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with mine as (
+    select case when requester_id = auth.uid() then addressee_id else requester_id end as id
+    from public.friendships
+    where status = 'accepted' and auth.uid() in (requester_id, addressee_id)
+  ), theirs as (
+    select case when requester_id = other then addressee_id else requester_id end as id
+    from public.friendships
+    where status = 'accepted' and other in (requester_id, addressee_id)
+  )
+  select count(*)::int from mine join theirs using (id);
+$$;
+
 -- Find people by username or display name (case-insensitive, partial).
 -- Leaves out the signed-in user. Friends and requests sort first.
 create function public.search_users(query text, max_results int default 20)
@@ -105,7 +127,8 @@ returns table (
   username         text,
   display_name     text,
   avatar_path      text,
-  relationship     text
+  relationship     text,
+  mutual_friends   int
 )
 language sql
 stable
@@ -113,7 +136,8 @@ security definer
 set search_path = ''
 as $$
   with q as (select '%' || replace(replace(replace(trim(query), '\', '\\'), '%', '\%'), '_', '\_') || '%' as pat)
-  select p.id, p.username, p.display_name, i.storage_path, public.relationship_with(p.id) as rel
+  select p.id, p.username, p.display_name, i.storage_path, public.relationship_with(p.id) as rel,
+         public.mutual_friend_count(p.id)
   from public.profiles p
   cross join q
   left join public.images i on i.id = p.avatar_image_id
@@ -461,3 +485,116 @@ create policy "recipe_book_recipes: add my recipes" on public.recipe_book_recipe
                       where b.id = book_id and b.owner_id = (select auth.uid()))
               and public.is_recipe_owner(recipe_id));
 
+
+-- ---------------------------------------------------------------------
+-- 9. Someone else's profile page.
+-- Everything here is limited to what the signed-in user may see:
+-- recipes pass can_view_recipe(), and books only count those recipes.
+-- ---------------------------------------------------------------------
+-- Header of a profile: who they are, how you're connected, and counts.
+create function public.user_profile(uid uuid)
+returns table (
+  id             uuid,
+  username       text,
+  display_name   text,
+  bio            text,
+  avatar_path    text,
+  joined_at      timestamptz,
+  relationship   text,
+  friends_since  timestamptz,
+  friend_count   int,
+  mutual_friends int,
+  recipe_count   int,
+  public_count   int,
+  book_count     int
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id, p.username, p.display_name, p.bio, i.storage_path, p.created_at,
+         public.relationship_with(p.id),
+         (select f.responded_at from public.friendships f
+          where f.status = 'accepted'
+            and ((f.requester_id = auth.uid() and f.addressee_id = p.id)
+              or (f.requester_id = p.id and f.addressee_id = auth.uid()))),
+         (select count(*)::int from public.friendships f
+          where f.status = 'accepted' and p.id in (f.requester_id, f.addressee_id)),
+         public.mutual_friend_count(p.id),
+         (select count(*)::int from public.recipes r
+          where r.owner_id = p.id and public.can_view_recipe(r.id)),
+         (select count(*)::int from public.recipes r
+          where r.owner_id = p.id and r.visibility = 'public'),
+         (select count(*)::int from public.recipe_books b
+          where b.owner_id = p.id and b.kind = 'collection'
+            and exists (select 1 from public.recipe_book_recipes br
+                        where br.book_id = b.id and public.can_view_recipe(br.recipe_id)))
+  from public.profiles p
+  left join public.images i on i.id = p.avatar_image_id
+  where p.id = uid and auth.uid() is not null;
+$$;
+
+-- Their recipes that I can open, newest first, with THEIR tags (read
+-- only; they stay on their recipe) and which of their books hold it.
+create function public.profile_recipes(uid uuid)
+returns table (
+  id            uuid,
+  title         text,
+  total_minutes int,
+  visibility    text,
+  cover_path    text,
+  tags          text[],
+  book_ids      uuid[]
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select r.id, r.title, r.total_minutes, r.visibility,
+         (select i.storage_path from public.recipe_images ri
+          join public.images i on i.id = ri.image_id
+          where ri.recipe_id = r.id and ri.role = 'cover'),
+         coalesce((select array_agg(t.name order by t.name) from public.recipe_tags rt
+                   join public.tags t on t.id = rt.tag_id
+                   where rt.recipe_id = r.id and rt.user_id = r.owner_id), '{}'),
+         coalesce((select array_agg(br.book_id) from public.recipe_book_recipes br
+                   join public.recipe_books b on b.id = br.book_id and b.owner_id = r.owner_id
+                   where br.recipe_id = r.id), '{}')
+  from public.recipes r
+  where r.owner_id = uid and public.can_view_recipe(r.id)
+  order by r.created_at desc;
+$$;
+
+-- Their hand-picked books that hold at least one recipe I can open,
+-- counting only those recipes. (Smart books are saved searches over
+-- their own tags and favorites, so they aren't shown.)
+create function public.profile_books(uid uuid)
+returns table (
+  id           uuid,
+  name         text,
+  description  text,
+  cover_path   text,
+  recipe_count int
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select b.id, b.name, b.description, i.storage_path, c.n
+  from public.recipe_books b
+  left join public.images i on i.id = b.cover_image_id
+  cross join lateral (
+    select count(*)::int as n from public.recipe_book_recipes br
+    where br.book_id = b.id and public.can_view_recipe(br.recipe_id)
+  ) c
+  where b.owner_id = uid and b.kind = 'collection' and c.n > 0
+  order by b.position, b.created_at;
+$$;
+
+revoke execute on function public.mutual_friend_count(uuid), public.user_profile(uuid),
+  public.profile_recipes(uuid), public.profile_books(uuid) from public, anon;
+grant execute on function public.mutual_friend_count(uuid), public.user_profile(uuid),
+  public.profile_recipes(uuid), public.profile_books(uuid) to authenticated;

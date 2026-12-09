@@ -6,7 +6,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(51);
 
 -- Ana, Ben and Cy start as strangers; Dee will be deleted later.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -90,7 +90,7 @@ insert into public.images (id, uploaded_by, storage_path, category) values
   ((select id from ids where name = 'gallery_img'), '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1/gallery.jpg', null);
 select public.save_recipe(jsonb_build_object('id', (select id from ids where name = 'friends_recipe'),
   'title', 'Pie', 'visibility', 'friends', 'cover_image_id', (select id from ids where name = 'cover_img')),
-  '[{"name": "apples", "quantity": 6}]');
+  '[{"name": "apples", "quantity": 6}]', array(select id from public.tags where name = 'Dessert'));
 insert into public.recipe_images (recipe_id, image_id, role, position)
 values ((select id from ids where name = 'friends_recipe'), (select id from ids where name = 'gallery_img'), 'gallery', 1);
 
@@ -99,6 +99,29 @@ select results_eq($$select title from public.recipes where owner_id = '00000000-
   $$values ('Pie'::text)$$, 'a friend sees friends-only recipes but not private ones');
 select is((select recipe_count from public.friend_list() where id = '00000000-0000-0000-0000-0000000000a1'),
   1, 'friend_list counts the recipes I can see');
+
+-- Profile pages
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+insert into ids select 'ana_book', gen_random_uuid();
+insert into public.recipe_books (id, owner_id, name) values
+  ((select id from ids where name = 'ana_book'), '00000000-0000-0000-0000-0000000000a1', 'Pies');
+insert into public.recipe_book_recipes (book_id, recipe_id) values
+  ((select id from ids where name = 'ana_book'), (select id from ids where name = 'friends_recipe')),
+  ((select id from ids where name = 'ana_book'), (select id from ids where name = 'private_recipe'));
+select pg_temp.login('00000000-0000-0000-0000-0000000000b2');
+select results_eq($$select relationship, recipe_count, public_count, book_count, friend_count
+                    from public.user_profile('00000000-0000-0000-0000-0000000000a1')$$,
+  $$values ('friend'::text, 1, 0, 1, 1)$$, 'a friend''s profile header counts what I can see');
+select results_eq($$select title, visibility, tags from public.profile_recipes('00000000-0000-0000-0000-0000000000a1')$$,
+  $$values ('Pie'::text, 'friends'::text, array['Dessert']::text[])$$, 'profile_recipes shows the friend''s recipe with their tags');
+select results_eq($$select name, recipe_count from public.profile_books('00000000-0000-0000-0000-0000000000a1')$$,
+  $$values ('Pies'::text, 1)$$, 'profile_books counts only recipes I can open');
+select pg_temp.login('00000000-0000-0000-0000-0000000000c3');
+select is((select relationship from public.user_profile('00000000-0000-0000-0000-0000000000a1')), 'none', 'a stranger sees no relationship');
+select is((select count(*)::int from public.profile_recipes('00000000-0000-0000-0000-0000000000a1')), 0, 'a stranger sees no friends-only recipes');
+select is((select count(*)::int from public.profile_books('00000000-0000-0000-0000-0000000000a1')), 0, 'books with nothing I can open are hidden');
+select is(public.mutual_friend_count('00000000-0000-0000-0000-0000000000a1'), 1, 'Cy and Ana have Ben in common');
+select pg_temp.login('00000000-0000-0000-0000-0000000000b2');
 
 -- ---------------------------------------------------------------------
 -- Copy: static, owned by me, cover only, same images row

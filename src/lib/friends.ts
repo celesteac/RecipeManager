@@ -19,6 +19,8 @@ export type Person = {
   /** Object name in the recipe-images bucket; sign it with signedImageUrls(). */
   avatarPath: string | null;
   relationship: Relationship;
+  /** Friends we have in common (search results only). */
+  mutualFriends?: number;
 };
 
 export type FriendRow = Person & {
@@ -34,6 +36,7 @@ type PersonRow = {
   display_name: string | null;
   avatar_path: string | null;
   relationship: Relationship;
+  mutual_friends?: number;
 };
 
 function toPerson(r: PersonRow): Person {
@@ -43,6 +46,7 @@ function toPerson(r: PersonRow): Person {
     displayName: r.display_name,
     avatarPath: r.avatar_path,
     relationship: r.relationship,
+    mutualFriends: r.mutual_friends,
   };
 }
 
@@ -108,4 +112,113 @@ export function useFriendList() {
     error,
     reload: load,
   };
+}
+
+// ---------------------------------------------------------------------
+// Someone else's profile page
+// ---------------------------------------------------------------------
+
+export type UserProfile = Person & {
+  bio: string | null;
+  joinedAt: string;
+  friendsSince: string | null;
+  friendCount: number;
+  mutualFriends: number;
+  /** Their recipes I can open. */
+  recipeCount: number;
+  publicCount: number;
+  bookCount: number;
+};
+
+export type ProfileRecipe = {
+  id: string;
+  title: string;
+  totalMinutes: number | null;
+  visibility: 'public' | 'friends' | 'private';
+  coverPath: string | null;
+  /** The owner's tags (read only). */
+  tags: string[];
+  bookIds: string[];
+};
+
+export type ProfileBook = {
+  id: string;
+  name: string;
+  description: string | null;
+  coverPath: string | null;
+  /** How many of its recipes I can open. */
+  recipeCount: number;
+};
+
+/** Another person's profile header, books and the recipes I may see. */
+export function useUserProfile(userId: string | undefined) {
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [recipes, setRecipes] = useState<ProfileRecipe[]>([]);
+  const [books, setBooks] = useState<ProfileBook[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!userId) return;
+    setLoading(true);
+    const [p, r, b] = await Promise.all([
+      supabase.rpc('user_profile', { uid: userId }),
+      supabase.rpc('profile_recipes', { uid: userId }),
+      supabase.rpc('profile_books', { uid: userId }),
+    ]);
+    const err = p.error ?? r.error ?? b.error;
+    setError(err ? err.message : null);
+    const row = (p.data as any[] | null)?.[0];
+    setProfile(
+      row
+        ? {
+            id: row.id,
+            username: row.username,
+            displayName: row.display_name,
+            avatarPath: row.avatar_path,
+            relationship: row.relationship,
+            bio: row.bio,
+            joinedAt: row.joined_at,
+            friendsSince: row.friends_since,
+            friendCount: row.friend_count,
+            mutualFriends: row.mutual_friends,
+            recipeCount: row.recipe_count,
+            publicCount: row.public_count,
+            bookCount: row.book_count,
+          }
+        : null,
+    );
+    setRecipes(
+      ((r.data ?? []) as any[]).map((x) => ({
+        id: x.id,
+        title: x.title,
+        totalMinutes: x.total_minutes,
+        visibility: x.visibility,
+        coverPath: x.cover_path,
+        tags: x.tags ?? [],
+        bookIds: x.book_ids ?? [],
+      })),
+    );
+    setBooks(
+      ((b.data ?? []) as any[]).map((x) => ({
+        id: x.id,
+        name: x.name,
+        description: x.description,
+        coverPath: x.cover_path,
+        recipeCount: x.recipe_count,
+      })),
+    );
+    setLoading(false);
+  }, [userId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return { profile, recipes, books, loading, error, reload: load };
+}
+
+/** "Mom", else "@mom", else "Someone". */
+export function personName(p: Pick<Person, 'displayName' | 'username'>) {
+  return p.displayName || (p.username ? `@${p.username}` : 'Someone');
 }

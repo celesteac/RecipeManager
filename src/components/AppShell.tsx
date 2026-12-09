@@ -21,6 +21,7 @@ const mainNav: NavItem[] = [
 
 function isActive(pathname: string, href: Href) {
   const path = typeof href === 'string' ? href : href.pathname;
+  if (path === '/friends' && pathname.startsWith('/user/')) return true; // someone's profile
   return path === '/' ? pathname === '/' : pathname.startsWith(path);
 }
 
