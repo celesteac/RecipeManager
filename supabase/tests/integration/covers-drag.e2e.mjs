@@ -110,7 +110,7 @@ try {
   await shot('1-home-covers');
 
   // --- Table view thumbnails ---------------------------------------------
-  await page.goto(`${app}/book/all`);
+  await page.goto(`${app}/filters`);
   await page.getByText('Garden Stew').first().waitFor();
   await page.getByRole('columnheader', { name: 'Total time' }).waitFor();
   await page.waitForFunction(() => document.querySelectorAll('[role=table] img').length >= 3, null, { timeout: 10000 });

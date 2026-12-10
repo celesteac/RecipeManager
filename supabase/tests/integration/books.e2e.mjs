@@ -1,12 +1,12 @@
-// Browser test of recipe books worked out in SQL (feature 3, part 1), on the LOCAL stack.
+// Browser test of recipe books, search and filters (feature 3), on the LOCAL stack.
 //
 //   npx supabase start
 //   EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_ANON_KEY=<local anon key> \
 //     npx expo export --platform web --output-dir /tmp/weblocal
 //   node supabase/tests/integration/books.e2e.mjs /tmp/weblocal [screenshot-dir]
 //
-// One throwaway user with four recipes, a smart book and a collection
-// made through the API (the pages to make books come in a later PR).
+// One throwaway user with four recipes. A smart book and a collection are
+// made through the API; the rest is made through the pages.
 
 import { createClient } from '@supabase/supabase-js';
 import { execSync } from 'node:child_process';
@@ -66,18 +66,28 @@ await save({ title: 'Slow Roast', total_minutes: 240 }, [{ name: 'beef' }], ['Di
 const cookies = await save({ title: 'Peanut Cookies', total_minutes: 45 }, [{ name: 'peanut butter' }], ['Dessert']);
 await bea.from('recipe_metadata').update({ made_it: true }).eq('recipe_id', soup);
 
-const { data: smart, error: smartError } = await bea
-  .from('recipe_books')
-  .insert({ owner_id: signUp.user.id, name: 'Quick dinners to try', kind: 'smart', filter: { tags: ['dinner'], total_minutes: { max: 30 }, made_it: false } })
-  .select('id, visibility')
-  .single();
+const quick = {
+  match: 'all',
+  rules: [
+    { field: 'tags', op: 'all', value: ['Dinner'] },
+    { field: 'total_minutes', op: 'at_most', value: 30 },
+    { field: 'made_it', op: 'is', value: false },
+  ],
+};
+const { data: smartId, error: smartError } = await bea.rpc('create_book', {
+  book: { name: 'Quick dinners to try', kind: 'smart', filter: quick, cover_from_first_recipe: true },
+});
 if (smartError) throw smartError;
+const { data: smart } = await bea.from('recipe_books').select('id, visibility').eq('id', smartId).single();
 check('a new book starts private', smart.visibility === 'private', smart.visibility);
-const { data: party } = await bea.from('recipe_books').insert({ owner_id: signUp.user.id, name: 'Party', kind: 'collection' }).select('id').single();
-await bea.from('recipe_book_recipes').insert([
-  { book_id: party.id, recipe_id: cookies, position: 0 },
-  { book_id: party.id, recipe_id: tacos, position: 1 },
-]);
+const { data: partyId, error: partyError } = await bea.rpc('create_book', {
+  book: { name: 'Party', kind: 'collection' },
+  recipe_ids: [cookies, tacos],
+});
+if (partyError) throw partyError;
+const party = { id: partyId };
+const partyRecipes = async () =>
+  (await bea.from('recipe_book_recipes').select('recipe_id, position').eq('book_id', party.id).order('position')).data.map((r) => r.recipe_id);
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -87,25 +97,69 @@ await page.addInitScript((s) => localStorage.setItem('sb-127-auth-token', JSON.s
 const shot = async (name) => shots && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
 
 try {
-  // --- Home: only my own books, with counts from the database ----------
+  // --- Landing: books in two groups, then recipes, then the Notes preview --
   await page.goto(app);
   await page.getByText('Quick dinners to try').first().waitFor();
-  check('no built-in sample books', (await page.getByText('Weeknight Dinners').count()) === 0 && (await page.getByText('Grandma’s Kitchen').count()) === 0 && (await page.getByText("Grandma's Kitchen").count()) === 0);
-  check('smart book count', (await page.getByText(/1 recipe · tag includes dinner/).count()) > 0);
-  check('collection count', (await page.getByText(/2 recipes · collection/).count()) > 0);
+  check('no built-in sample books', (await page.getByText('Weeknight Dinners').count()) === 0 && (await page.getByText(/Grandma.s Kitchen/).count()) === 0);
+  const main = page.locator('main, [role="main"]').first();
+  const area = (await main.count()) ? main : page;
+  check('Collections and Smart books groups', (await area.getByText('Collections', { exact: true }).count()) > 0 && (await area.getByText('Smart books', { exact: true }).count()) > 0);
+  check('smart book summary from its rules', (await page.getByText(/tag includes Dinner · total time ≤ 30 min · not made yet/).count()) > 0);
+  check('collection count', (await page.getByText(/2 recipes/).count()) > 0);
+  check('See all link', (await page.getByText('See all 4').count()) === 1);
+  check('Notes preview is there', (await page.getByText('Coming soon').count()) === 1);
   await shot('books-home');
+
+  // --- Search: Enter opens All recipes with the query ---------------------
+  await page.getByLabel('Search recipes').first().fill('tomatoes');
+  await page.getByLabel('Search recipes').first().press('Enter');
+  await page.waitForURL(/\/recipes\?q=tomatoes/);
+  await page.getByText('Matches: Ingredient: tomatoes').waitFor();
+  check('search finds an ingredient and says why', true);
+  check('results bar counts the matches', (await page.getByText(/match “tomatoes”/).count()) === 1);
+  check('other recipes are left out', (await page.getByText('Chicken Tacos').count()) === 0);
+  await shot('books-search');
+  await page.getByLabel('Search recipes').first().fill('chicken');
+  await page.getByText('Matches: Title').first().waitFor();
+  check('typing searches again by title', (await page.getByText('Chicken Tacos').count()) > 0);
+  await page.getByLabel('Search recipes').first().fill('zzzz');
+  await page.getByText('Add a recipe', { exact: true }).waitFor();
+  check('empty search state', true);
+  await page.getByLabel('Search recipes').first().fill('tomatoes');
+  await page.getByText('Save as smart book').waitFor();
+  await page.getByText('Save as smart book').click();
+  const dialog = page.getByRole('dialog', { name: 'Save as a smart book' });
+  await dialog.getByLabel('Book name').fill('Tomato things');
+  await dialog.getByRole('button', { name: 'Save book' }).click();
+  await page.getByRole('heading', { name: 'Tomato things' }).waitFor();
+  const { data: tomatoBook } = await bea.from('recipe_books').select('id, kind, filter').eq('name', 'Tomato things').single();
+  check('search saved as a smart book', tomatoBook?.kind === 'smart' && tomatoBook.filter.q === 'tomatoes', JSON.stringify(tomatoBook));
+  check('saved search lists its recipe', (await page.getByText('Tomato Soup').count()) > 0);
+
+  // --- All recipes: no query, newest first -------------------------------
+  await page.goto(`${app}/recipes`);
+  await page.getByText(/Newest first · 4 recipes/).waitFor();
+  check('All recipes lists every recipe', (await page.getByText('Slow Roast').count()) > 0 && (await page.getByText('Peanut Cookies').count()) > 0);
+
+  // --- Filters: a rule on metadata, live results ---------------------------
+  await page.goto(`${app}/filters`);
+  await page.getByRole('button', { name: 'Add a Total time rule' }).click();
+  await page.getByLabel('Rule 1 value').waitFor();
+  await page.getByText('Chicken Tacos').first().waitFor();
+  check('total time ≤ 30 keeps the quick ones', (await page.getByText('Tomato Soup').count()) > 0);
+  check('and leaves out the slow ones', (await page.getByText('Slow Roast').count()) === 0 && (await page.getByText('Peanut Cookies').count()) === 0);
+  await shot('books-filters');
 
   // --- Smart book page --------------------------------------------------
   await page.goto(`${app}/book/${smart.id}`);
   await page.getByRole('heading', { name: 'Quick dinners to try' }).waitFor();
   await page.getByText('Chicken Tacos').first().waitFor();
-  check('smart book lists the matching recipe', true);
   check('smart book leaves out the made one and the slow one',
     (await page.getByText('Tomato Soup').count()) === 0 && (await page.getByText('Slow Roast').count()) === 0);
   check('rules show on the filter bar',
-    (await page.getByText('tag includes dinner').count()) === 1 && (await page.getByText('total time ≤ 30 min').count()) === 1 &&
-      (await page.getByText('not made yet').count()) === 1);
-  check('book is labeled private', (await page.getByText(/saved recipe book · private/).count()) === 1);
+    (await page.getByText('tag includes Dinner', { exact: true }).count()) === 1 && (await page.getByText('total time ≤ 30 min', { exact: true }).count()) === 1 &&
+      (await page.getByText('not made yet', { exact: true }).count()) === 1);
+  check('book is labeled private', (await page.getByText(/private/i).count()) > 0);
   await shot('books-smart');
 
   // --- "I made it" moves a recipe out of the smart book ----------------
@@ -116,11 +170,48 @@ try {
   await page.getByText('No recipes in this book yet').waitFor();
   check('marking "I made it" takes it out of a "not made yet" book', true);
 
-  // --- Collection book --------------------------------------------------
+  // --- Recipe page: add to a collection ----------------------------------
+  await page.goto(`${app}/recipe/${soup}`);
+  await page.getByText('In collections:').waitFor();
+  await page.getByText('+ Add to collection').click();
+  await page.getByRole('dialog', { name: 'Your collections' }).getByText('Party').click();
+  await page.waitForTimeout(800);
+  check('added to the collection', (await partyRecipes()).join() === [cookies, tacos, soup].join(), (await partyRecipes()).join());
+  check('chip shows the collection', (await page.getByLabel('Take it out of Party').count()) === 1);
+  await shot('books-recipe-collections');
+
+  // --- Collection page: remove, rename, delete ----------------------------
   await page.goto(`${app}/book/${party.id}`);
   await page.getByText('Peanut Cookies').first().waitFor();
-  check('collection lists its recipes', (await page.getByText('Chicken Tacos').count()) > 0);
-  check('collection has no filter bar', (await page.getByText('Filter: match all').count()) === 0);
+  check('collection has no filter bar', (await page.getByText(/Filter: match/).count()) === 0);
+  await shot('books-collection');
+  await page.getByLabel('Remove Chicken Tacos from this book').first().click();
+  await page.waitForTimeout(800);
+  check('Remove takes it out of the collection', (await partyRecipes()).join() === [cookies, soup].join(), (await partyRecipes()).join());
+  check('and the recipe stays in the library', (await bea.from('recipes').select('id').eq('id', tacos)).data.length === 1);
+  await page.getByRole('button', { name: 'Edit ▾' }).click();
+  await page.getByText('Rename', { exact: true }).click();
+  await page.getByLabel('Book name').fill('Party food');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('heading', { name: 'Party food' }).waitFor();
+  check('rename', (await bea.from('recipe_books').select('name').eq('id', party.id).single()).data.name === 'Party food');
+  await page.getByRole('button', { name: 'Edit ▾' }).click();
+  await page.getByText('Delete book…').click();
+  await page.getByRole('button', { name: 'Delete book' }).click();
+  await page.waitForURL((u) => !u.pathname.includes(party.id));
+  check('delete', (await bea.from('recipe_books').select('id').eq('id', party.id)).data.length === 0);
+  check('recipes stay after deleting the book', (await bea.from('recipes').select('id').in('id', [cookies, soup])).data.length === 2);
+
+  // --- New book: a collection that starts with a recipe -------------------
+  await page.goto(`${app}/new-book?kind=collection&recipe=${cookies}`);
+  await page.getByLabel('Name').fill('Sweets');
+  check('the recipe you came from is ticked', (await page.getByRole('checkbox', { name: 'Peanut Cookies' }).getAttribute('aria-checked')) === 'true');
+  await shot('books-new');
+  await page.getByRole('button', { name: 'Create collection' }).click();
+  await page.getByRole('heading', { name: 'Sweets' }).waitFor();
+  const { data: sweets } = await bea.from('recipe_books').select('id, kind, visibility, cover_from_first_recipe').eq('name', 'Sweets').single();
+  check('new collection saved', sweets.kind === 'collection' && sweets.visibility === 'private' && sweets.cover_from_first_recipe, JSON.stringify(sweets));
+  check('with its recipe', (await bea.from('recipe_book_recipes').select('recipe_id').eq('book_id', sweets.id)).data.map((r) => r.recipe_id).join() === cookies);
 
   // --- Settings: default book sharing ------------------------------------
   await page.goto(`${app}/settings`);
@@ -134,8 +225,15 @@ try {
   await shot('books-settings');
   const { data: prof } = await bea.from('profiles').select('default_book_visibility').eq('id', signUp.user.id).single();
   check('the setting is saved', prof.default_book_visibility === 'friends', prof.default_book_visibility);
-  const { data: picnic } = await bea.from('recipe_books').insert({ owner_id: signUp.user.id, name: 'Picnic', kind: 'collection' }).select('visibility').single();
+  const { data: picnicId } = await bea.rpc('create_book', { book: { name: 'Picnic', kind: 'collection' } });
+  const { data: picnic } = await bea.from('recipe_books').select('visibility').eq('id', picnicId).single();
   check('the next new book uses it', picnic.visibility === 'friends', picnic.visibility);
+
+  // --- Phone width: landing page ----------------------------------------
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(app);
+  await page.getByText('Quick dinners to try').first().waitFor();
+  await shot('books-home-phone');
 
   check('no page errors', errors.length === 0, errors.join(' | '));
 } finally {

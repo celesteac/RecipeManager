@@ -1,37 +1,49 @@
 -- =====================================================================
--- Feature 3, part 1: filters and smart recipe books run in SQL.
+-- Feature 3: filters, search and recipe books run in SQL.
 --
 -- Until now the app loaded every recipe and filtered them in TypeScript.
 -- This migration moves that into Postgres:
 --   1. pg_trgm and trigram GIN indexes, so "contains" searches on recipe
---      titles, ingredient names and tag names can use an index.
---   2. One filter shape (jsonb), shared by the live Filters page and by
---      smart books, checked by valid_recipe_filter().
---   3. search_recipes(filter): the signed-in user's recipes that match.
---   4. my_book_recipes(extra): which recipes are in each of my books, in
---      one call, for the sidebar, the book cards and the book page.
---   5. Converts smart books saved in the old filter shape, then adds a
+--      titles and ingredient names can use an index. (No full-text
+--      search: the search box only matches names, ingredients and tags.)
+--   2. One filter shape (jsonb), shared by the search box, the Filters
+--      page and smart books, checked by valid_recipe_filter().
+--   3. search_recipes(filter): the signed-in user's recipes that match,
+--      best match first, with what matched the search text.
+--   4. my_book_recipes(): which recipes are in each of my books, in one
+--      call, for the sidebar, the book cards and the book page.
+--   5. create_book() and reorder_book() for the New book and book pages.
+--   6. Book sharing: recipe_books.visibility and a Settings default that
+--      starts at private; profile pages only show books you may see.
+--   7. Converts smart books saved in the old filter shape, then adds a
 --      check constraint so a bad filter can't be saved.
 --
--- The filter (every key is optional; every key that is set must match):
---   q                    text      search box: recipe name, an ingredient or a tag contains it
---   tags                 text[]    tag names, case-insensitive
---   tag_match            'all' | 'any'   for tags (default 'all')
---   exclude_tags         text[]    none of these tags
---   ingredients          text[]    every one appears in an ingredient name ("chick" finds "chicken")
---   exclude_ingredients  text[]    none of these appears
---   favorite             bool      is / isn't a favorite
---   made_it              bool      marked / not marked "I made it"
---   prep_minutes         {min, max}
---   cook_minutes         {min, max}
---   total_minutes        {min, max}  a recipe with no time never matches a time range
---   from_kitchen_of      text      "From the kitchen of" contains it
---   visibility           text[]    any of private / friends / public
---   is_copy              bool      copied from someone else's recipe
---   has_cover            bool      has a cover photo
---   has_source           bool      has an original recipe link
---   added_within_days    int       saved in the last N days
--- Example: {"tags": ["dinner"], "total_minutes": {"max": 30}, "made_it": false}
+-- The filter:
+--   { "q": "chicken",            search box: name, an ingredient or a tag contains it
+--     "match": "all" | "any",    whether every rule must match, or one is enough
+--     "rules": [ {"field": ..., "op": ..., "value": ...}, ... ] }
+-- Every key is optional; {} matches every recipe. The search text always
+-- has to match; "match" only decides how the rules combine.
+--
+--   field            op                          value
+--   title            contains | not_contains     text
+--   ingredient       contains | not_contains     text   ("chick" finds "chicken thighs")
+--   tags             all | any | none            [text, ...]  tag names, any case
+--   total_minutes    at_most | at_least          number   (no time set never matches)
+--   prep_minutes     at_most | at_least          number
+--   cook_minutes     at_most | at_least          number
+--   servings         at_most | at_least          number   (the leading number of servings)
+--   favorite         is                          true | false
+--   made_it          is                          true | false
+--   from_kitchen_of  contains | not_contains     text
+--   owner            is                          "original" | "copy"
+--   sharing          is                          ["private" | "friends" | "public", ...]  any of
+--   date_added       within_days | older_than_days   number of days
+--
+-- Example: {"match": "all", "rules": [
+--   {"field": "tags", "op": "all", "value": ["dinner"]},
+--   {"field": "total_minutes", "op": "at_most", "value": 30},
+--   {"field": "made_it", "op": "is", "value": false}]}
 -- =====================================================================
 
 -- 1. Trigram indexes -----------------------------------------------------
@@ -56,235 +68,269 @@ as $$
 $$;
 
 -- 2. Filter validation --------------------------------------------------
-create function public.valid_recipe_filter(f jsonb)
+-- Is one rule well formed? (field, op and a value of the right type.)
+create function public.valid_recipe_rule(rule jsonb)
 returns boolean
-language plpgsql
+language sql
 immutable
 set search_path = ''
 as $$
-declare
-  k text;
-  v jsonb;
-begin
-  if f is null or jsonb_typeof(f) <> 'object' then
-    return false;
-  end if;
-
-  for k, v in select * from jsonb_each(f) loop
-    if jsonb_typeof(v) = 'null' then
-      continue;  -- a null rule means "any", same as leaving it out
-    end if;
-    case
-      when k in ('q', 'from_kitchen_of') then
-        if jsonb_typeof(v) <> 'string' then return false; end if;
-      when k in ('tags', 'exclude_tags', 'ingredients', 'exclude_ingredients') then
-        if jsonb_typeof(v) <> 'array'
-           or exists (select 1 from jsonb_array_elements(v) e
-                      where jsonb_typeof(e) <> 'string' or length(trim(e #>> '{}')) = 0) then
-          return false;
-        end if;
-      when k = 'tag_match' then
-        if v not in ('"all"'::jsonb, '"any"'::jsonb) then return false; end if;
-      when k in ('favorite', 'made_it', 'is_copy', 'has_cover', 'has_source') then
-        if jsonb_typeof(v) <> 'boolean' then return false; end if;
-      when k in ('prep_minutes', 'cook_minutes', 'total_minutes') then
-        if jsonb_typeof(v) <> 'object'
-           or exists (select 1 from jsonb_object_keys(v) rk where rk not in ('min', 'max'))
-           or exists (select 1 from jsonb_each(v) r
-                      where jsonb_typeof(r.value) <> 'null'
-                        and (jsonb_typeof(r.value) <> 'number' or (r.value #>> '{}')::numeric < 0)) then
-          return false;
-        end if;
-      when k = 'visibility' then
-        if jsonb_typeof(v) <> 'array'
-           or exists (select 1 from jsonb_array_elements(v) e
-                      where e not in ('"private"'::jsonb, '"friends"'::jsonb, '"public"'::jsonb)) then
-          return false;
-        end if;
-      when k = 'added_within_days' then
-        if jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric <= 0 then return false; end if;
-      else
-        return false;  -- unknown rule
-    end case;
-  end loop;
-  return true;
-end;
+  select jsonb_typeof(rule) = 'object'
+     and (select count(*) from jsonb_object_keys(rule) k where k not in ('field', 'op', 'value')) = 0
+     and coalesce(case rule ->> 'field'
+       when 'title' then
+         rule ->> 'op' in ('contains', 'not_contains')
+         and jsonb_typeof(rule -> 'value') = 'string' and trim(rule ->> 'value') <> ''
+       when 'ingredient' then
+         rule ->> 'op' in ('contains', 'not_contains')
+         and jsonb_typeof(rule -> 'value') = 'string' and trim(rule ->> 'value') <> ''
+       when 'from_kitchen_of' then
+         rule ->> 'op' in ('contains', 'not_contains')
+         and jsonb_typeof(rule -> 'value') = 'string' and trim(rule ->> 'value') <> ''
+       when 'tags' then
+         rule ->> 'op' in ('all', 'any', 'none')
+         and jsonb_typeof(rule -> 'value') = 'array' and jsonb_array_length(rule -> 'value') > 0
+         and not exists (select 1 from jsonb_array_elements(rule -> 'value') e
+                         where jsonb_typeof(e) <> 'string' or trim(e #>> '{}') = '')
+       when 'sharing' then
+         rule ->> 'op' = 'is'
+         and jsonb_typeof(rule -> 'value') = 'array' and jsonb_array_length(rule -> 'value') > 0
+         and not exists (select 1 from jsonb_array_elements(rule -> 'value') e
+                         where e not in ('"private"'::jsonb, '"friends"'::jsonb, '"public"'::jsonb))
+       when 'owner' then
+         rule ->> 'op' = 'is' and rule -> 'value' in ('"original"'::jsonb, '"copy"'::jsonb)
+       else
+         case
+           when rule ->> 'field' in ('total_minutes', 'prep_minutes', 'cook_minutes', 'servings') then
+             rule ->> 'op' in ('at_most', 'at_least')
+             and jsonb_typeof(rule -> 'value') = 'number' and (rule ->> 'value')::numeric >= 0
+           when rule ->> 'field' in ('favorite', 'made_it') then
+             rule ->> 'op' = 'is' and jsonb_typeof(rule -> 'value') = 'boolean'
+           when rule ->> 'field' = 'date_added' then
+             rule ->> 'op' in ('within_days', 'older_than_days')
+             and jsonb_typeof(rule -> 'value') = 'number' and (rule ->> 'value')::numeric > 0
+           else false
+         end
+       end, false);
 $$;
 
--- 3. search_recipes ------------------------------------------------------
--- Security invoker: RLS on recipe_metadata and recipes still applies, and
--- the user_id check keeps it to the signed-in user's own library.
--- With q set, recipes whose name contains q come first, then by newest.
+create function public.valid_recipe_filter(f jsonb)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select f is not null and jsonb_typeof(f) = 'object'
+     and (select count(*) from jsonb_object_keys(f) k where k not in ('q', 'match', 'rules')) = 0
+     and (f -> 'q' is null or jsonb_typeof(f -> 'q') in ('string', 'null'))
+     and (f -> 'match' is null or f -> 'match' in ('"all"'::jsonb, '"any"'::jsonb, 'null'::jsonb))
+     and (f -> 'rules' is null or jsonb_typeof(f -> 'rules') = 'null'
+          or (jsonb_typeof(f -> 'rules') = 'array'
+              and not exists (select 1 from jsonb_array_elements(f -> 'rules') r
+                              where not public.valid_recipe_rule(r))));
+$$;
+
+-- 3. Matching ------------------------------------------------------------
+-- Does one of my recipes pass one rule? (Assumes the rule is valid.)
+create function public.recipe_rule_matches(rule jsonb, r public.recipes, m public.recipe_metadata)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select case rule ->> 'field'
+    when 'title' then
+      (r.title ilike public.contains_pattern(trim(rule ->> 'value'))) = (rule ->> 'op' = 'contains')
+    when 'ingredient' then
+      exists (select 1 from public.recipe_ingredients ri
+              where ri.recipe_id = r.id and ri.name ilike public.contains_pattern(trim(rule ->> 'value')))
+      = (rule ->> 'op' = 'contains')
+    when 'from_kitchen_of' then
+      coalesce(m.from_kitchen_of ilike public.contains_pattern(trim(rule ->> 'value')), false)
+      = (rule ->> 'op' = 'contains')
+    when 'tags' then
+      case rule ->> 'op'
+        -- all: no wanted tag is missing (relational division)
+        when 'all' then not exists (
+          select 1 from jsonb_array_elements_text(rule -> 'value') want(name)
+          where not exists (select 1 from public.recipe_tags rt
+                            join public.tags t on t.id = rt.tag_id
+                            where rt.user_id = m.user_id and rt.recipe_id = m.recipe_id
+                              and lower(t.name) = lower(trim(want.name))))
+        else exists (
+          select 1 from public.recipe_tags rt
+          join public.tags t on t.id = rt.tag_id
+          where rt.user_id = m.user_id and rt.recipe_id = m.recipe_id
+            and lower(t.name) in (select lower(trim(e)) from jsonb_array_elements_text(rule -> 'value') e))
+          = (rule ->> 'op' = 'any')
+      end
+    when 'favorite' then m.is_favorite = (rule ->> 'value')::boolean
+    when 'made_it' then m.made_it = (rule ->> 'value')::boolean
+    when 'owner' then (r.cloned_from_id is not null) = (rule ->> 'value' = 'copy')
+    when 'sharing' then r.visibility in (select jsonb_array_elements_text(rule -> 'value'))
+    when 'date_added' then
+      case rule ->> 'op'
+        when 'within_days' then m.saved_at >= now() - make_interval(days => (rule ->> 'value')::numeric::int)
+        else m.saved_at < now() - make_interval(days => (rule ->> 'value')::numeric::int)
+      end
+    else
+      -- times and servings: a recipe without the number never matches
+      coalesce(
+        case rule ->> 'op'
+          when 'at_most' then n.v <= (rule ->> 'value')::numeric
+          else n.v >= (rule ->> 'value')::numeric
+        end, false)
+  end
+  from (select case rule ->> 'field'
+                 when 'total_minutes' then r.total_minutes::numeric
+                 when 'prep_minutes' then r.prep_minutes::numeric
+                 when 'cook_minutes' then r.cook_minutes::numeric
+                 when 'servings' then substring(r.servings from '^\s*(\d+(?:\.\d+)?)')::numeric
+               end as v) n;
+$$;
+
+-- The signed-in user's recipes that match a filter. Security invoker:
+-- RLS on recipe_metadata and recipes still applies, and the user_id
+-- check keeps it to your own library.
+-- With search text, each row says what matched (title, then an
+-- ingredient, then a tag) and the best matches come first; otherwise
+-- newest first.
 create function public.search_recipes(f jsonb default '{}')
-returns table (recipe_id uuid, title_match boolean, saved_at timestamptz)
+returns table (recipe_id uuid, match_kind text, match_text text, saved_at timestamptz)
 language plpgsql
 stable
 security invoker
 set search_path = ''
 as $$
 declare
-  q        text := nullif(trim(f ->> 'q'), '');
-  pat      text := public.contains_pattern(nullif(trim(f ->> 'q'), ''));
-  tags     text[];
-  no_tags  text[];
-  ingr     text[];
-  no_ingr  text[];
-  vis      text[];
+  q     text := nullif(trim(f ->> 'q'), '');
+  pat   text := public.contains_pattern(nullif(trim(f ->> 'q'), ''));
+  any_  boolean := coalesce(f ->> 'match', 'all') = 'any';
+  rules jsonb := coalesce(nullif(f -> 'rules', 'null'), '[]');
 begin
   if not public.valid_recipe_filter(f) then
     raise exception 'invalid recipe filter: %', f using errcode = '22023';
   end if;
 
-  -- Arrays from the filter, lowercased and trimmed (empty when not set).
-  select coalesce(array_agg(lower(trim(e))), '{}') into tags
-    from jsonb_array_elements_text(coalesce(nullif(f -> 'tags', 'null'), '[]')) e;
-  select coalesce(array_agg(lower(trim(e))), '{}') into no_tags
-    from jsonb_array_elements_text(coalesce(nullif(f -> 'exclude_tags', 'null'), '[]')) e;
-  select coalesce(array_agg(public.contains_pattern(trim(e))), '{}') into ingr
-    from jsonb_array_elements_text(coalesce(nullif(f -> 'ingredients', 'null'), '[]')) e;
-  select coalesce(array_agg(public.contains_pattern(trim(e))), '{}') into no_ingr
-    from jsonb_array_elements_text(coalesce(nullif(f -> 'exclude_ingredients', 'null'), '[]')) e;
-  select array_agg(e) into vis
-    from jsonb_array_elements_text(coalesce(nullif(f -> 'visibility', 'null'), '[]')) e;
-
   return query
-  select m.recipe_id, (q is not null and r.title ilike pat), m.saved_at
+  select m.recipe_id, hit.kind, hit.txt, m.saved_at
   from public.recipe_metadata m
   join public.recipes r on r.id = m.recipe_id
+  left join lateral (
+    select h.kind, h.txt, h.rank from (
+      select 'title'::text as kind, r.title as txt, 1 as rank
+      where r.title ilike pat
+      union all
+      (select 'ingredient', ri.name, 2 from public.recipe_ingredients ri
+       where ri.recipe_id = r.id and ri.name ilike pat order by ri.position limit 1)
+      union all
+      (select 'tag', t.name, 3 from public.recipe_tags rt
+       join public.tags t on t.id = rt.tag_id
+       where rt.user_id = m.user_id and rt.recipe_id = m.recipe_id and t.name ilike pat
+       order by t.name limit 1)
+    ) h
+    where q is not null
+    order by h.rank
+    limit 1
+  ) hit on true
   where m.user_id = auth.uid()
-
-    -- search box: name, an ingredient, or one of my tags contains q
-    and (q is null
-         or r.title ilike pat
-         or exists (select 1 from public.recipe_ingredients ri
-                    where ri.recipe_id = r.id and ri.name ilike pat)
-         or exists (select 1 from public.recipe_tags rt
-                    join public.tags t on t.id = rt.tag_id
-                    where rt.user_id = m.user_id and rt.recipe_id = m.recipe_id
-                      and t.name ilike pat))
-
-    -- tags, "all": no wanted tag is missing (relational division)
-    and (cardinality(tags) = 0 or coalesce(f ->> 'tag_match', 'all') <> 'all'
-         or not exists (
-           select 1 from unnest(tags) want(name)
-           where not exists (select 1 from public.recipe_tags rt
-                             join public.tags t on t.id = rt.tag_id
-                             where rt.user_id = m.user_id and rt.recipe_id = m.recipe_id
-                               and lower(t.name) = want.name)))
-    -- tags, "any": at least one wanted tag
-    and (cardinality(tags) = 0 or coalesce(f ->> 'tag_match', 'all') <> 'any'
-         or exists (select 1 from public.recipe_tags rt
-                    join public.tags t on t.id = rt.tag_id
-                    where rt.user_id = m.user_id and rt.recipe_id = m.recipe_id
-                      and lower(t.name) = any (tags)))
-    and (cardinality(no_tags) = 0
-         or not exists (select 1 from public.recipe_tags rt
-                        join public.tags t on t.id = rt.tag_id
-                        where rt.user_id = m.user_id and rt.recipe_id = m.recipe_id
-                          and lower(t.name) = any (no_tags)))
-
-    -- ingredients: every wanted one appears, no unwanted one appears
-    and not exists (
-      select 1 from unnest(ingr) want(p)
-      where not exists (select 1 from public.recipe_ingredients ri
-                        where ri.recipe_id = r.id and ri.name ilike want.p))
-    and (cardinality(no_ingr) = 0
-         or not exists (select 1 from public.recipe_ingredients ri
-                        where ri.recipe_id = r.id and ri.name ilike any (no_ingr)))
-
-    -- my own marks on the recipe
-    and (f ->> 'favorite' is null or m.is_favorite = (f ->> 'favorite')::boolean)
-    and (f ->> 'made_it'  is null or m.made_it     = (f ->> 'made_it')::boolean)
-    and (nullif(trim(f ->> 'from_kitchen_of'), '') is null
-         or m.from_kitchen_of ilike public.contains_pattern(trim(f ->> 'from_kitchen_of')))
-    and (f ->> 'added_within_days' is null
-         or m.saved_at >= now() - make_interval(days => (f ->> 'added_within_days')::numeric::int))
-
-    -- times (a recipe with no time set never matches a range)
-    and (f #>> '{prep_minutes,min}'  is null or r.prep_minutes  >= (f #>> '{prep_minutes,min}')::numeric)
-    and (f #>> '{prep_minutes,max}'  is null or r.prep_minutes  <= (f #>> '{prep_minutes,max}')::numeric)
-    and (f #>> '{cook_minutes,min}'  is null or r.cook_minutes  >= (f #>> '{cook_minutes,min}')::numeric)
-    and (f #>> '{cook_minutes,max}'  is null or r.cook_minutes  <= (f #>> '{cook_minutes,max}')::numeric)
-    and (f #>> '{total_minutes,min}' is null or r.total_minutes >= (f #>> '{total_minutes,min}')::numeric)
-    and (f #>> '{total_minutes,max}' is null or r.total_minutes <= (f #>> '{total_minutes,max}')::numeric)
-
-    -- the recipe itself
-    and (vis is null or r.visibility = any (vis))
-    and (f ->> 'is_copy' is null or (r.cloned_from_id is not null) = (f ->> 'is_copy')::boolean)
-    and (f ->> 'has_source' is null
-         or (nullif(trim(r.source_url), '') is not null) = (f ->> 'has_source')::boolean)
-    and (f ->> 'has_cover' is null
-         or exists (select 1 from public.recipe_images ri
-                    where ri.recipe_id = r.id and ri.role = 'cover') = (f ->> 'has_cover')::boolean)
-  order by 2 desc, m.saved_at desc;
+    and (q is null or hit.kind is not null)
+    and (jsonb_array_length(rules) = 0
+         or (any_ and exists (select 1 from jsonb_array_elements(rules) rule
+                              where public.recipe_rule_matches(rule, r, m)))
+         or (not any_ and not exists (select 1 from jsonb_array_elements(rules) rule
+                                      where not public.recipe_rule_matches(rule, r, m))))
+  order by case hit.kind when 'title' then 1 when 'ingredient' then 2 when 'tag' then 3 end nulls last,
+           m.saved_at desc;
 end;
 $$;
 
 -- 4. my_book_recipes -----------------------------------------------------
 -- Every (book, recipe) pair for the signed-in user's books, in one call:
 --   collection books: the recipes added to them, in their saved order
---   smart books:      search_recipes(book.filter)
--- extra is an optional {"key": filter, ...} object for filters that
--- aren't saved books (the app's built-in sample books); their rows come
--- back with book_key = the key.
-create function public.my_book_recipes(extra jsonb default '{}')
-returns table (book_key text, recipe_id uuid, pos int)
-language plpgsql
+--   smart books:      search_recipes(book.filter), best match / newest first
+create function public.my_book_recipes()
+returns table (book_id uuid, recipe_id uuid, pos int)
+language sql
 stable
 security invoker
 set search_path = ''
 as $$
-begin
-  if extra is null or jsonb_typeof(extra) <> 'object' then
-    raise exception 'extra must be a json object of filters' using errcode = '22023';
-  end if;
-
-  return query
-  select b.id::text, br.recipe_id, br.position
+  select b.id, br.recipe_id, br.position
   from public.recipe_books b
   join public.recipe_book_recipes br on br.book_id = b.id
   where b.owner_id = auth.uid() and b.kind = 'collection'
-
   union all
-  select b.id::text, s.recipe_id, (row_number() over (partition by b.id order by s.title_match desc, s.saved_at desc))::int
+  select b.id, s.recipe_id, (row_number() over (partition by b.id))::int
   from public.recipe_books b
   cross join lateral public.search_recipes(b.filter) s
-  where b.owner_id = auth.uid() and b.kind = 'smart'
+  where b.owner_id = auth.uid() and b.kind = 'smart';
+$$;
 
-  union all
-  select e.key, s.recipe_id, (row_number() over (partition by e.key order by s.title_match desc, s.saved_at desc))::int
-  from jsonb_each(extra) e
-  cross join lateral public.search_recipes(e.value) s;
+-- 5. Making and ordering books --------------------------------------------
+-- "Use the first recipe's photo" on a book with no uploaded cover.
+alter table public.recipe_books
+  add column cover_from_first_recipe boolean not null default false;
+
+-- Make a book, and for a collection add its first recipes, in one
+-- transaction. book: {name, description?, kind, filter?, cover_image_id?,
+-- cover_from_first_recipe?, visibility?}. Visibility left out uses the
+-- owner's default book sharing. Returns the new book's id.
+create function public.create_book(book jsonb, recipe_ids uuid[] default '{}')
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  me  uuid := auth.uid();
+  bid uuid := gen_random_uuid();
+begin
+  if me is null then
+    raise exception 'Not signed in';
+  end if;
+  insert into public.recipe_books (id, owner_id, name, description, kind, filter, cover_image_id,
+                                   cover_from_first_recipe, visibility, position)
+  values (
+    bid, me,
+    trim(book ->> 'name'),
+    nullif(trim(book ->> 'description'), ''),
+    coalesce(book ->> 'kind', 'collection'),
+    case when book ->> 'kind' = 'smart' then coalesce(nullif(book -> 'filter', 'null'), '{}') end,
+    nullif(book ->> 'cover_image_id', '')::uuid,
+    coalesce((book ->> 'cover_from_first_recipe')::boolean, false),
+    nullif(book ->> 'visibility', ''),
+    coalesce((select max(b.position) + 1 from public.recipe_books b where b.owner_id = me), 0)
+  );
+  if cardinality(recipe_ids) > 0 then
+    insert into public.recipe_book_recipes (book_id, recipe_id, position)
+    select bid, x.id, (x.n - 1)::int
+    from unnest(recipe_ids) with ordinality as x(id, n);
+  end if;
+  return bid;
 end;
 $$;
 
-revoke execute on function public.search_recipes(jsonb), public.my_book_recipes(jsonb) from public, anon;
-grant execute on function public.search_recipes(jsonb), public.my_book_recipes(jsonb) to authenticated;
+-- Put a collection's recipes in this order (the ids not listed keep
+-- their place after them).
+create function public.reorder_book(book uuid, recipe_ids uuid[])
+returns void
+language sql
+security invoker
+set search_path = ''
+as $$
+  update public.recipe_book_recipes br
+  set position = coalesce(x.n - 1, cardinality(recipe_ids) + br.position)
+  from public.recipe_book_recipes br2
+  left join unnest(recipe_ids) with ordinality as x(id, n) on x.id = br2.recipe_id
+  where br.book_id = book and br2.book_id = br.book_id and br2.recipe_id = br.recipe_id;
+$$;
 
--- 5. Old smart-book filters, then the check constraint -------------------
--- The old shape was {tag, maxMinutes, fromKitchenOf, favorite}. favorite
--- false used to mean "don't care", so only true is kept.
-update public.recipe_books
-set filter = jsonb_strip_nulls(jsonb_build_object(
-      'tags',            case when nullif(trim(filter ->> 'tag'), '') is not null
-                              then jsonb_build_array(trim(filter ->> 'tag')) end,
-      'total_minutes',   case when jsonb_typeof(filter -> 'maxMinutes') = 'number'
-                              then jsonb_build_object('max', filter -> 'maxMinutes') end,
-      'from_kitchen_of', case when nullif(trim(filter ->> 'fromKitchenOf'), '') is not null
-                              then to_jsonb(trim(filter ->> 'fromKitchenOf')) end,
-      'favorite',        case when filter -> 'favorite' = 'true'::jsonb then 'true'::jsonb end))
-where kind = 'smart'
-  and filter ?| array['tag', 'maxMinutes', 'fromKitchenOf', 'favorite'];
-
--- Anything still invalid becomes an empty filter (every recipe) rather
--- than failing the migration.
-update public.recipe_books
-set filter = '{}'
-where kind = 'smart' and not public.valid_recipe_filter(filter);
-
-alter table public.recipe_books
-  add constraint recipe_books_filter_valid
-  check (kind <> 'smart' or public.valid_recipe_filter(filter));
+revoke execute on function public.search_recipes(jsonb), public.my_book_recipes(),
+  public.create_book(jsonb, uuid[]), public.reorder_book(uuid, uuid[]) from public, anon;
+grant execute on function public.search_recipes(jsonb), public.my_book_recipes(),
+  public.create_book(jsonb, uuid[]), public.reorder_book(uuid, uuid[]) to authenticated;
 
 -- 6. Book sharing ---------------------------------------------------------
 -- Books get their own visibility, separate from the recipes in them.
@@ -434,7 +480,17 @@ stable
 security definer
 set search_path = ''
 as $$
-  select b.id, b.name, b.description, i.storage_path, c.n
+  select b.id, b.name, b.description,
+         -- an uploaded cover, or "use the first recipe's photo" (first one I can open)
+         coalesce(i.storage_path,
+                  case when b.cover_from_first_recipe then
+                    (select ci.storage_path from public.recipe_book_recipes br
+                     join public.recipe_images ri on ri.recipe_id = br.recipe_id and ri.role = 'cover'
+                     join public.images ci on ci.id = ri.image_id
+                     where br.book_id = b.id and public.can_view_recipe(br.recipe_id)
+                     order by br.position limit 1)
+                  end),
+         c.n
   from public.recipe_books b
   left join public.images i on i.id = b.cover_image_id
   cross join lateral (
@@ -446,3 +502,56 @@ as $$
   order by b.position, b.created_at;
 $$;
 
+-- An uploaded book cover can be seen by whoever can see the book.
+create or replace function public.can_view_image(iid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.images i
+    where i.id = iid
+      and (
+        i.is_default
+        or i.uploaded_by = auth.uid()
+        or exists (select 1 from public.profiles p where p.avatar_image_id = i.id)
+        or exists (select 1 from public.recipe_images ri
+                   where ri.image_id = i.id and public.can_view_recipe(ri.recipe_id))
+        or exists (select 1 from public.recipe_books b
+                   where b.cover_image_id = i.id and public.can_view_book(b.owner_id, b.visibility))
+      )
+  );
+$$;
+
+-- 7. Old smart-book filters, then the check constraint -------------------
+-- The old shape was {tag, maxMinutes, fromKitchenOf, favorite}, all of
+-- which had to match. favorite false used to mean "don't care".
+update public.recipe_books
+set filter = jsonb_build_object('match', 'all', 'rules', coalesce((
+      select jsonb_agg(rule) from (
+        select jsonb_build_object('field', 'tags', 'op', 'all', 'value', jsonb_build_array(trim(filter ->> 'tag'))) as rule
+        where nullif(trim(filter ->> 'tag'), '') is not null
+        union all
+        select jsonb_build_object('field', 'total_minutes', 'op', 'at_most', 'value', filter -> 'maxMinutes')
+        where jsonb_typeof(filter -> 'maxMinutes') = 'number'
+        union all
+        select jsonb_build_object('field', 'from_kitchen_of', 'op', 'contains', 'value', trim(filter ->> 'fromKitchenOf'))
+        where nullif(trim(filter ->> 'fromKitchenOf'), '') is not null
+        union all
+        select jsonb_build_object('field', 'favorite', 'op', 'is', 'value', true)
+        where filter -> 'favorite' = 'true'::jsonb
+      ) rules), '[]'::jsonb))
+where kind = 'smart'
+  and filter ?| array['tag', 'maxMinutes', 'fromKitchenOf', 'favorite'];
+
+-- Anything still invalid becomes an empty filter (every recipe) rather
+-- than failing the migration.
+update public.recipe_books
+set filter = '{}'
+where kind = 'smart' and not public.valid_recipe_filter(filter);
+
+alter table public.recipe_books
+  add constraint recipe_books_filter_valid
+  check (kind <> 'smart' or public.valid_recipe_filter(filter));

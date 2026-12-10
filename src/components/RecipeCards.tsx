@@ -19,11 +19,14 @@ export function Grid({
   minItemWidth,
   gap,
   columns,
+  maxRows,
 }: {
   children: ReactNode;
   minItemWidth: number;
   gap: number;
   columns?: number;
+  /** Show only this many rows of children. */
+  maxRows?: number;
 }) {
   const [width, setWidth] = useState(0);
   const cols = columns ?? Math.max(1, Math.floor((width + gap) / (minItemWidth + gap)));
@@ -35,7 +38,13 @@ export function Grid({
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
       {width > 0 &&
-        Children.map(children, (child) => <View style={{ width: itemWidth }}>{child}</View>)}
+        Children.toArray(children)
+          .slice(0, maxRows ? cols * maxRows : undefined)
+          .map((child, i) => (
+            <View key={i} style={{ width: itemWidth }}>
+              {child}
+            </View>
+          ))}
     </View>
   );
 }
@@ -46,11 +55,13 @@ export function BookCard({
   meta,
   href,
   compact,
+  coverUrl,
 }: {
   name: string;
   meta: string;
   href: Href;
   compact?: boolean;
+  coverUrl?: string | null;
 }) {
   return (
     <HoverLink
@@ -58,8 +69,11 @@ export function BookCard({
       style={({ hovered, pressed }) => [styles.bookCard, (hovered || pressed) && styles.cardHover]}
     >
       <View style={[styles.bookCover, { height: compact ? 84 : 120 }]}>
-        <Icon name="book" size={22} color={colors.text} />
-        <Text style={styles.bookCoverText}>Cover photo</Text>
+        {coverUrl ? (
+          <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={`Cover of ${name}`} />
+        ) : (
+          <Icon name="book" size={22} color={colors.text} />
+        )}
       </View>
       <View style={[styles.bookBody, compact && styles.bookBodyCompact]}>
         <Text style={[styles.bookName, compact && { fontSize: 14 }]} numberOfLines={1}>
@@ -82,15 +96,28 @@ export function LibraryBookCard({ book, compact }: { book: LibraryBook; compact?
       meta={book.summary ? `${count} · ${book.summary}` : count}
       href={`/book/${book.id}` as Href}
       compact={compact}
+      coverUrl={book.coverUrl}
     />
   );
 }
 
 /** A recipe card: cover photo (or a cream placeholder) over a sage strip with the title, time and tags. */
-export function RecipeCard({ recipe, showTime = true }: { recipe: RecipeSummary; showTime?: boolean }) {
+export function RecipeCard({
+  recipe,
+  showTime = true,
+  note,
+  bookId,
+}: {
+  recipe: RecipeSummary;
+  showTime?: boolean;
+  /** A small line under the tags, e.g. "Matches: Ingredient: chicken broth". */
+  note?: string | null;
+  /** Adds ?book= to the link, for the recipe page's breadcrumb. */
+  bookId?: string;
+}) {
   return (
     <HoverLink
-      href={`/recipe/${recipe.id}` as Href}
+      href={(bookId ? `/recipe/${recipe.id}?book=${bookId}` : `/recipe/${recipe.id}`) as Href}
       style={({ hovered, pressed }) => [styles.recipeCard, (hovered || pressed) && styles.cardHover]}
     >
       <View>
@@ -122,6 +149,11 @@ export function RecipeCard({ recipe, showTime = true }: { recipe: RecipeSummary;
             <Tag key={t} label={t} />
           ))}
         </View>
+        {note ? (
+          <Text style={styles.recipeNote} numberOfLines={1}>
+            {note}
+          </Text>
+        ) : null}
       </View>
     </HoverLink>
   );
@@ -199,6 +231,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  recipeNote: { fontFamily: fonts.regular, fontSize: 11, color: colors.textSoft },
   recipeTime: { fontFamily: fonts.regular, fontSize: 12, color: colors.text },
 
   tag: {

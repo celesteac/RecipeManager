@@ -1,143 +1,257 @@
-import { Link, useLocalSearchParams, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Link, Redirect, router, useLocalSearchParams, type Href } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { HoverButton } from '@/components/HoverButton';
-import { HoverLink } from '@/components/HoverLink';
 import { Icon } from '@/components/Icon';
-import { MentionText } from '@/components/UserChip';
-import { Grid, RecipeCard, Tag } from '@/components/RecipeCards';
+import { Menu } from '@/components/People';
+import { Grid, RecipeCard } from '@/components/RecipeCards';
+import { RecipeTable } from '@/components/RecipeTable';
 import { Breadcrumb, Button, Page, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
+import { deleteBook, removeFromCollection, reorderCollection, updateBook } from '@/lib/books';
 import { recipesInBook, useLibrary } from '@/lib/library';
 import { describeFilter } from '@/lib/recipeFilter';
 import type { RecipeSummary } from '@/lib/recipes';
 import { colors, fonts } from '@/theme';
 
-type View_ = 'table' | 'cards';
-type Sort = 'recent' | 'name' | 'time';
-const SORT_LABELS: Record<Sort, string> = { recent: 'Recently added', name: 'Name', time: 'Total time' };
-const NEXT_SORT: Record<Sort, Sort> = { recent: 'name', name: 'time', time: 'recent' };
+type Sort = 'own' | 'recent' | 'name' | 'time';
+const SORT_LABELS: Record<Sort, string> = { own: 'Your order', recent: 'Recently added', name: 'Name', time: 'Total time' };
 const PAGE_SIZE = 25;
 const BOOK_SHARING = { private: 'private', friends: 'shared with friends', public: 'public' } as const;
 
-/** A recipe book: the signed-in user's recipes that match the book's saved filter. */
+/** A recipe book: a collection you picked by hand, or a smart book that fills itself from a filter. */
 export default function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const wide = useIsWide();
   const { width } = useWindowDimensions();
   const phone = width < 600;
+  const library = useLibrary();
+  const book = id === 'all' ? undefined : library.findBook(id);
+  const collection = book?.kind === 'collection';
 
-  // "all" is the See all link (every recipe). Anything else is a saved book
-  // (a UUID) or one of the sample books.
-  const { recipes: myRecipes, findBook, loading, error } = useLibrary();
-  const book = id === 'all' ? undefined : findBook(id);
-  const name = book?.name ?? 'All recipes';
-  const rules = describeFilter(book?.filter ?? {});
-  const [view, setView] = useState<View_>(phone ? 'cards' : 'table');
-  const [sort, setSort] = useState<Sort>('recent');
+  const [view, setView] = useState<'table' | 'cards'>(phone ? 'cards' : 'table');
+  const [sort, setSort] = useState<Sort>('own');
   const [shown, setShown] = useState(PAGE_SIZE);
   const [toast, setToast] = useState('');
+  const [menu, setMenu] = useState(false);
+  const [editing, setEditing] = useState<'name' | 'description' | null>(null);
+  const [draft, setDraft] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // The collection's order while a reorder or removal is saving.
+  const [order, setOrder] = useState<string[] | null>(null);
+  useEffect(() => setOrder(null), [book?.memberIds]);
 
   const recipes = useMemo(() => {
-    const list = book ? recipesInBook(book, myRecipes) : [...myRecipes];
+    if (!book) return [];
+    const list = recipesInBook(order ? { memberIds: order } : book, library.recipes);
+    if (sort === 'recent') list.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
     if (sort === 'name') list.sort((a, b) => a.title.localeCompare(b.title));
     if (sort === 'time') list.sort((a, b) => (a.totalMinutes ?? Infinity) - (b.totalMinutes ?? Infinity));
-    return list; // already newest first for 'recent'
-  }, [myRecipes, book, sort]);
+    return list;
+  }, [library.recipes, book, order, sort]);
 
-  if (id !== 'all' && !book && !loading) {
+  if (id === 'all') return <Redirect href="/recipes" />;
+  if (!book) {
     return (
       <Page>
-        <Breadcrumb crumbs={[{ label: 'Recipes', href: '/' }, { label: 'Not found' }]} />
-        <Text style={styles.h1}>Recipe book not found</Text>
-        <Link href="/" style={styles.link}>
-          Back to recipes
-        </Link>
+        <Breadcrumb crumbs={[{ label: 'Recipes', href: '/' }, { label: library.loading ? 'Loading…' : 'Not found' }]} />
+        {!library.loading && (
+          <>
+            <Text style={styles.h1}>Recipe book not found</Text>
+            <Link href="/" style={styles.link}>
+              Back to recipes
+            </Link>
+          </>
+        )}
       </Page>
     );
   }
 
-  const share = async () => setToast(await shareLink(`/book/${id}`, name));
+  const rules = describeFilter(book.filter);
+  const anyRules = book.filter.match === 'any' && (book.filter.rules?.length ?? 0) > 1;
+  const sorts: Sort[] = collection ? ['own', 'recent', 'name', 'time'] : ['own', 'name', 'time', 'recent'];
+  const sortLabel = (s: Sort) => (s === 'own' && !collection ? (book.filter.q ? 'Best match' : 'Recently added') : SORT_LABELS[s]);
+  const nextSort = () => setSort(sorts[(sorts.indexOf(sort) + 1) % sorts.length]);
+  const canDrag = collection && sort === 'own' && view === 'table';
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await fn();
+      await library.reload();
+    } catch (e) {
+      setToast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveEdit = () =>
+    run(async () => {
+      if (editing === 'name') await updateBook(book.id, { name: draft });
+      else await updateBook(book.id, { description: draft });
+      setEditing(null);
+    });
+
+  const move = (from: number, to: number) => {
+    const ids = recipes.map((r) => r.id);
+    const [moved] = ids.splice(from, 1);
+    ids.splice(to, 0, moved);
+    setOrder(ids);
+    run(() => reorderCollection(book.id, ids));
+  };
+
+  const remove = (r: RecipeSummary) => {
+    setOrder(recipes.map((x) => x.id).filter((x) => x !== r.id));
+    run(() => removeFromCollection(book.id, r.id));
+  };
+
+  const destroy = async () => {
+    setBusy(true);
+    try {
+      await deleteBook(book.id);
+      await library.reload();
+      router.replace('/');
+    } catch (e) {
+      setToast((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  const menuItems = [
+    { label: 'Rename', onPress: () => (setMenu(false), setDraft(book.name), setEditing('name')) },
+    { label: 'Edit description', onPress: () => (setMenu(false), setDraft(book.description ?? ''), setEditing('description')) },
+    ...(collection ? [] : [{ label: 'Edit filter', onPress: () => (setMenu(false), router.push(`/filters?book=${book.id}` as Href)) }]),
+    { label: 'Delete book…', danger: true, onPress: () => (setMenu(false), setConfirmDelete(true)) },
+  ];
 
   return (
     <Page gap={18}>
-      <Breadcrumb crumbs={[{ label: 'Recipes', href: '/' }, { label: name }]} />
+      <Breadcrumb crumbs={[{ label: 'Recipes', href: '/' }, { label: book.name }]} />
 
-      <View style={styles.titleRow}>
+      <View style={[styles.titleRow, { zIndex: 20 }]}>
         <View style={{ gap: 4, flexShrink: 1 }}>
           <Text role="heading" aria-level={1} style={[styles.h1, phone && { fontSize: 26 }]}>
-            {name}
+            {book.name}
           </Text>
           <Text style={styles.muted}>
-            {loading ? 'Loading…' : `${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}`}
-            {book ? ` · ${book.kind === 'collection' ? 'collection' : 'saved recipe book'} · ${BOOK_SHARING[book.visibility]}` : ' · everything you’ve saved'}
+            {recipes.length} {recipes.length === 1 ? 'recipe' : 'recipes'} · {collection ? 'collection' : 'smart book'} ·{' '}
+            {BOOK_SHARING[book.visibility]}
           </Text>
+          {book.description ? <Text style={styles.body}>{book.description}</Text> : null}
         </View>
         <View style={styles.actions}>
-          <Button label="Share book" icon="share" onPress={share} />
-          {canPrint && <Button label="Export PDF" icon="printer" onPress={printPage} />}
-          <Button label="Add recipe" icon="plus" primary href="/add-recipe" />
+          <Button label="Share book" onPress={async () => setToast(await shareLink(`/book/${book.id}`, book.name))} />
+          {canPrint && <Button label="Export PDF" onPress={printPage} />}
+          <View style={{ position: 'relative', zIndex: 30 }}>
+            <Button label="Edit ▾" icon="edit" onPress={() => setMenu(!menu)} />
+            <Menu open={menu} items={menuItems} />
+          </View>
+          <Button label="+ Add recipe" primary href="/add-recipe" />
         </View>
       </View>
       {toast ? <Text style={styles.toast}>{toast}</Text> : null}
 
-      {/* The book's saved filter. Editing rules is a later page (the filter builder). */}
-      {book && rules.length > 0 && (
+      {editing && (
+        <View style={styles.editBox}>
+          <Text style={styles.label}>{editing === 'name' ? 'Book name' : 'Description'}</Text>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            autoFocus
+            multiline={editing === 'description'}
+            aria-label={editing === 'name' ? 'Book name' : 'Description'}
+            onSubmitEditing={editing === 'name' ? saveEdit : undefined}
+            style={[styles.input, editing === 'description' && { height: 70, paddingTop: 10, textAlignVertical: 'top' }]}
+          />
+          <View style={styles.actions}>
+            <Button small label={busy ? 'Saving…' : 'Save'} primary disabled={busy || (editing === 'name' && !draft.trim())} onPress={saveEdit} />
+            <Button small label="Cancel" onPress={() => setEditing(null)} />
+          </View>
+        </View>
+      )}
+
+      {confirmDelete && (
+        <View style={styles.danger}>
+          <Text style={[styles.body, { flexShrink: 1 }]}>
+            Delete “{book.name}”?{' '}
+            {collection
+              ? `The ${recipes.length} ${recipes.length === 1 ? 'recipe stays' : 'recipes stay'} in your library. Only the book is removed.`
+              : 'Your recipes stay in your library. Only the saved filter is removed.'}
+          </Text>
+          <View style={styles.actions}>
+            <Button label="Keep it" onPress={() => setConfirmDelete(false)} />
+            <Button label={busy ? 'Deleting…' : 'Delete book'} danger disabled={busy} onPress={destroy} />
+          </View>
+        </View>
+      )}
+
+      {!collection && (
         <View style={styles.filterBar}>
-          <Text style={styles.filterLabel}>Filter: match all</Text>
+          <Text style={styles.filterLabel}>Filter: match {anyRules ? 'any' : 'all'}</Text>
+          {rules.length === 0 && <Text style={styles.muted}>every recipe</Text>}
           {rules.map((r) => (
             <View key={r} style={styles.rule}>
               <Text style={styles.ruleText}>{r}</Text>
             </View>
           ))}
-          <Link href="/filters" style={styles.link}>
+          <Link href={`/filters?book=${book.id}` as Href} style={styles.link}>
             Edit filter
           </Link>
         </View>
       )}
 
       <View style={styles.toolbar}>
-        <View role="group" aria-label="View" style={styles.segmented}>
-          {(['table', 'cards'] as const).map((v) => (
-            <HoverButton
-              key={v}
-              onPress={() => setView(v)}
-              style={({ hovered }) => [
-                styles.segment,
-                view === v ? styles.segmentOn : hovered && { backgroundColor: colors.hover },
-              ]}
-            >
-              <Icon name={v === 'table' ? 'table' : 'grid'} size={16} color={view === v ? colors.bg : colors.text} />
-              <Text style={[styles.segmentText, view === v && { color: colors.bg }]}>
-                {v === 'table' ? 'Table' : 'Cards'}
-              </Text>
-            </HoverButton>
-          ))}
+        {collection ? (
+          <Text style={[styles.muted, { flexShrink: 1 }]}>
+            {canDrag ? 'Drag the handles to reorder. ' : ''}Removing a recipe only takes it out of this book.
+          </Text>
+        ) : (
+          <View />
+        )}
+        <View style={styles.actions}>
+          <View role="group" aria-label="View" style={styles.segmented}>
+            {(['table', 'cards'] as const).map((v) => (
+              <HoverButton
+                key={v}
+                onPress={() => setView(v)}
+                style={({ hovered }) => [styles.segment, view === v ? styles.segmentOn : hovered && { backgroundColor: colors.hover }]}
+              >
+                <Icon name={v === 'table' ? 'table' : 'grid'} size={16} color={view === v ? colors.bg : colors.text} />
+                <Text style={[styles.segmentText, view === v && { color: colors.bg }]}>{v === 'table' ? 'Table' : 'Cards'}</Text>
+              </HoverButton>
+            ))}
+          </View>
+          <Button small label={`Sort: ${sortLabel(sort)}`} onPress={nextSort} />
         </View>
-        <Button small label={`Sort: ${SORT_LABELS[sort]}`} onPress={() => setSort(NEXT_SORT[sort])} />
       </View>
 
-      {loading ? (
+      {library.loading ? (
         <Text style={styles.muted}>Loading your recipes…</Text>
-      ) : error ? (
-        <Text style={styles.muted}>Couldn’t load your recipes: {error}</Text>
+      ) : library.error ? (
+        <Text style={styles.muted}>Couldn’t load your recipes: {library.error}</Text>
       ) : recipes.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No recipes in this book yet</Text>
           <Text style={styles.muted}>
-            {book?.kind === 'collection'
-              ? 'Recipes you add to this book show up here.'
-              : book
-              ? 'Recipes you save that match this book’s filter show up here automatically.'
-              : 'Recipes you add show up here.'}
+            {collection
+              ? 'Add recipes from any recipe page with “Add to collection”.'
+              : 'Recipes that match this book’s filter show up here automatically.'}
           </Text>
         </View>
       ) : view === 'table' ? (
-        <RecipeTable recipes={recipes.slice(0, shown)} bookId={id} wide={wide} />
+        <RecipeTable
+          recipes={recipes.slice(0, shown)}
+          bookId={book.id}
+          wide={wide}
+          onMove={canDrag ? move : undefined}
+          onRemove={collection ? remove : undefined}
+        />
       ) : (
         <Grid minItemWidth={phone ? 150 : 200} gap={16}>
           {recipes.slice(0, shown).map((r) => (
-            <RecipeCard key={r.id} recipe={r} />
+            <RecipeCard key={r.id} recipe={r} bookId={book.id} />
           ))}
         </Grid>
       )}
@@ -159,89 +273,37 @@ export default function BookScreen() {
   );
 }
 
-const COLUMNS = [
-  { key: 'name', label: 'Name', width: 260 },
-  { key: 'tags', label: 'Tags', width: 200 },
-  { key: 'time', label: 'Total time', width: 100 },
-  { key: 'servings', label: 'Servings', width: 90 },
-  { key: 'kitchen', label: 'From the kitchen of', width: 170 },
-  { key: 'fav', label: 'Favorite', width: 80 },
-] as const;
-
-/** The table view. Scrolls sideways inside its box on narrow screens. */
-function RecipeTable({ recipes, bookId, wide }: { recipes: RecipeSummary[]; bookId: string; wide: boolean }) {
-  return (
-    <View style={styles.tableBox}>
-      <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>
-        <View role="table" style={{ flexGrow: 1, minWidth: wide ? '100%' : undefined }}>
-          <View role="row" style={[styles.tr, styles.thead]}>
-            {COLUMNS.map((c) => (
-              <Text key={c.key} role="columnheader" style={[styles.th, cell(c.width)]}>
-                {c.label}
-              </Text>
-            ))}
-          </View>
-          {recipes.map((r, i) => (
-            <View key={r.id} role="row" style={[styles.tr, i < recipes.length - 1 && styles.trBorder]}>
-              <View role="cell" style={cell(COLUMNS[0].width)}>
-                <HoverLink
-                  href={`/recipe/${r.id}?book=${bookId}` as Href}
-                  style={({ hovered }) => [styles.nameCell, hovered && { opacity: 0.75 }]}
-                >
-                  <View style={styles.thumb} aria-hidden>
-                    {r.coverUrl && <Image source={{ uri: r.coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
-                  </View>
-                  <Text style={styles.nameText} numberOfLines={1}>
-                    {r.title}
-                  </Text>
-                </HoverLink>
-              </View>
-              <View role="cell" style={[cell(COLUMNS[1].width), styles.tagCell]}>
-                {r.tags.slice(0, 3).map((t) => (
-                  <Tag key={t} label={t} />
-                ))}
-              </View>
-              <Text role="cell" style={[styles.td, cell(COLUMNS[2].width)]}>
-                {r.totalMinutes != null ? `${r.totalMinutes} min` : '—'}
-              </Text>
-              <Text role="cell" style={[styles.td, cell(COLUMNS[3].width)]}>
-                {r.servings ?? '—'}
-              </Text>
-              <View role="cell" style={[cell(COLUMNS[4].width), { overflow: 'hidden' }]}>
-                {r.fromKitchenOf ? <MentionText text={r.fromKitchenOf} style={styles.td} size={13} /> : <Text style={styles.td}>—</Text>}
-              </View>
-              <View role="cell" style={cell(COLUMNS[5].width)}>
-                {r.favorite && (
-                  <View aria-label="Favorite">
-                    <Icon name="heart" size={16} color={colors.heart} filled />
-                  </View>
-                )}
-              </View>
-            </View>
-          ))}
-        </View>
-      </ScrollView>
-    </View>
-  );
-}
-
-// Columns share extra width on wide screens and keep their minimum on narrow ones.
-const cell = (width: number) => ({ flexGrow: width, flexBasis: width, minWidth: width, paddingHorizontal: 14 });
-
 const styles = StyleSheet.create({
   h1: { fontFamily: fonts.headingBold, fontSize: 30, color: colors.text },
   muted: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
+  body: { fontFamily: fonts.regular, fontSize: 15, color: colors.text },
+  label: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
   link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
   toast: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
-  titleRow: {
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 1, maxWidth: '100%' },
+  input: {
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    color: colors.text,
+  },
+  editBox: { gap: 8, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  danger: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+    padding: 16,
+    borderRadius: 12,
+    backgroundColor: colors.dangerTint,
   },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, flexShrink: 1, maxWidth: '100%' },
-
   filterBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -265,43 +327,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ruleText: { fontFamily: fonts.medium, fontSize: 12, color: colors.text },
-
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  segmented: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  segment: {
-    height: 36,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.surface,
-  },
+  segmented: { flexDirection: 'row', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 10, overflow: 'hidden' },
+  segment: { height: 36, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface },
   segmentOn: { backgroundColor: colors.text },
   segmentText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
-
-  tableBox: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  tr: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: 10 },
-  thead: { minHeight: 0, borderBottomWidth: 1, borderBottomColor: colors.border },
-  trBorder: { borderBottomWidth: 1, borderBottomColor: colors.hover },
-  th: { fontFamily: fonts.bold, fontSize: 12, color: colors.textMuted },
-  td: { fontFamily: fonts.regular, fontSize: 14, color: colors.text },
-  nameCell: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  thumb: { width: 36, height: 36, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.sage },
-  nameText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text, flexShrink: 1 },
-  tagCell: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-
   empty: {
     paddingVertical: 28,
     paddingHorizontal: 20,
