@@ -35,7 +35,7 @@ export type RecipeDetail = {
   /** Signed URL for the cover photo, if it has one. */
   coverUrl: string | null;
   /** The signed-in user's own metadata. Null when the recipe isn't in their collection. */
-  mine: { favorite: boolean; fromKitchenOf: string | null; tags: string[] } | null;
+  mine: { favorite: boolean; madeIt: boolean; fromKitchenOf: string | null; tags: string[] } | null;
 };
 
 type RecipeRow = {
@@ -60,6 +60,7 @@ type RecipeRow = {
 
 type MetaRow = {
   is_favorite: boolean;
+  made_it: boolean;
   from_kitchen_of: string | null;
   recipe_tags: { tags: { name: string } | null }[];
 };
@@ -94,7 +95,7 @@ export function useRecipe(id: string | undefined) {
         .maybeSingle<RecipeRow>(),
       supabase
         .from('recipe_metadata')
-        .select('is_favorite, from_kitchen_of, recipe_tags(tags(name))')
+        .select('is_favorite, made_it, from_kitchen_of, recipe_tags(tags(name))')
         .eq('recipe_id', id)
         .eq('user_id', user.id)
         .maybeSingle<MetaRow>(),
@@ -136,6 +137,7 @@ export function useRecipe(id: string | undefined) {
         mine: m
           ? {
               favorite: m.is_favorite,
+              madeIt: !!m.made_it,
               fromKitchenOf: m.from_kitchen_of,
               tags: m.recipe_tags.map((rt) => rt.tags?.name).filter((n): n is string => !!n),
             }
@@ -165,7 +167,23 @@ export function useRecipe(id: string | undefined) {
     }
   }, [recipe, user?.id]);
 
-  return { recipe, loading, error, reload: load, toggleFavorite };
+  /** Flip "I made it". Only a yes/no on your own recipe: no dates or counts are kept. Optimistic like the heart. */
+  const toggleMadeIt = useCallback(async () => {
+    if (!recipe?.mine || !user) return;
+    const next = !recipe.mine.madeIt;
+    setRecipe({ ...recipe, mine: { ...recipe.mine, madeIt: next } });
+    const { error } = await supabase
+      .from('recipe_metadata')
+      .update({ made_it: next })
+      .eq('recipe_id', recipe.id)
+      .eq('user_id', user.id);
+    if (error) {
+      setRecipe({ ...recipe, mine: { ...recipe.mine, madeIt: !next } });
+      setError(error.message);
+    }
+  }, [recipe, user?.id]);
+
+  return { recipe, loading, error, reload: load, toggleFavorite, toggleMadeIt };
 }
 
 /** Copy someone else's recipe into your account. Returns the new recipe id. */

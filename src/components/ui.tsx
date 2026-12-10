@@ -34,6 +34,8 @@ type ButtonProps = {
   danger?: boolean;
   /** Light red with red text, for gentle undo actions like Cancel request. */
   dangerSoft?: boolean;
+  /** Light sage with a sage border, for a toggle that is on (like "Made it"). */
+  selected?: boolean;
   small?: boolean;
   disabled?: boolean;
   /** Pass `href` for a link that looks like a button, or `onPress` for an action. */
@@ -42,14 +44,15 @@ type ButtonProps = {
 };
 
 /** The mockups' `.btn` (outlined) and `.btn.pri` (filled dark sage). */
-export function Button({ label, icon, iconFilled, primary, danger, dangerSoft, small, disabled, href, onPress }: ButtonProps) {
-  const fg = primary ? colors.bg : danger ? '#FFFFFF' : dangerSoft ? colors.danger : colors.text;
+export function Button({ label, icon, iconFilled, primary, danger, dangerSoft, selected, small, disabled, href, onPress }: ButtonProps) {
+  const fg = primary ? colors.bg : danger ? '#FFFFFF' : dangerSoft ? colors.danger : selected ? colors.primaryDark : colors.text;
   const style = ({ hovered, pressed }: { hovered: boolean; pressed: boolean }) => [
     styles.btn,
     small && styles.btnSmall,
     primary && styles.btnPrimary,
     danger && styles.btnDanger,
     dangerSoft && styles.btnDangerSoft,
+    selected && styles.btnSelected,
     (hovered || pressed) &&
       !disabled &&
       (primary
@@ -58,7 +61,9 @@ export function Button({ label, icon, iconFilled, primary, danger, dangerSoft, s
           ? { backgroundColor: colors.dangerDark, borderColor: colors.dangerDark }
           : dangerSoft
             ? { backgroundColor: colors.dangerTintHover }
-            : { backgroundColor: colors.hover }),
+            : selected
+              ? { backgroundColor: colors.primaryTintHover }
+              : { backgroundColor: colors.hover }),
     disabled && { opacity: 0.5 },
   ];
   const content = (
@@ -168,6 +173,7 @@ const styles = StyleSheet.create({
   btnPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
   btnDanger: { backgroundColor: colors.danger, borderColor: colors.danger },
   btnDangerSoft: { backgroundColor: colors.dangerTint, borderColor: colors.dangerTint },
+  btnSelected: { backgroundColor: colors.primaryTint, borderColor: colors.primary },
   btnText: { fontFamily: fonts.semibold, fontSize: 14 },
 
   crumbs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },

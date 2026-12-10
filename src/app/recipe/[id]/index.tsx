@@ -16,7 +16,7 @@ export default function RecipeScreen() {
   const { id, book: bookId } = useLocalSearchParams<{ id: string; book?: string }>();
   const { user } = useAuth();
   const wide = useIsWide();
-  const { recipe, loading, error, toggleFavorite } = useRecipe(id);
+  const { recipe, loading, error, toggleFavorite, toggleMadeIt } = useRecipe(id);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [toast, setToast] = useState('');
   const [copying, setCopying] = useState(false);
@@ -250,6 +250,14 @@ export default function RecipeScreen() {
           {recipe.description ? <Text style={[styles.body, { marginTop: 4 }]}>{recipe.description}</Text> : null}
         </View>
         <View style={styles.actions}>
+          {recipe.mine && (
+            <Button
+              label={recipe.mine.madeIt ? 'Made it' : 'I made it'}
+              icon={recipe.mine.madeIt ? 'circleCheck' : 'circle'}
+              selected={recipe.mine.madeIt}
+              onPress={toggleMadeIt}
+            />
+          )}
           {recipe.mine && (
             <Button
               label={recipe.mine.favorite ? 'Favorited' : 'Favorite'}
