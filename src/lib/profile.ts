@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from './auth';
 import type { Visibility } from './recipes';
+import { forgetProfile } from './mentions';
 import { supabase } from './supabase';
 
 export type Profile = {
@@ -65,9 +66,28 @@ export function useMyProfile() {
       if (!user) return 'Not signed in';
       const { error } = await supabase
         .from('profiles')
-        .update({ display_name: displayName.trim() || null, bio: bio.trim() || null })
+        // A blank display name falls back to your username.
+        .update({ display_name: displayName.trim() || profile?.username || null, bio: bio.trim() || null })
         .eq('id', user.id);
       if (error) return error.message;
+      forgetProfile(user.id);
+      await load();
+      return null;
+    },
+    [user?.id, load, profile?.username],
+  );
+
+  /** Change your @username. Returns an error message, or null on success. */
+  const saveUsername = useCallback(
+    async (username: string) => {
+      if (!user) return 'Not signed in';
+      const { error } = await supabase.from('profiles').update({ username }).eq('id', user.id);
+      if (error) {
+        if (error.code === '23505') return `@${username} is taken.`;
+        if (error.code === '23514') return 'Use 3 to 30 lowercase letters, numbers or _.';
+        return error.message;
+      }
+      forgetProfile(user.id);
       await load();
       return null;
     },
@@ -86,6 +106,6 @@ export function useMyProfile() {
     [user?.id, load],
   );
 
-  return { profile, friendCount, loading, error, save, saveDefaultVisibility };
+  return { profile, friendCount, loading, error, save, saveUsername, saveDefaultVisibility };
 }
 

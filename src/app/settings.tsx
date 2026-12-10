@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { HoverButton } from '@/components/HoverButton';
 import { Segmented, VISIBILITY_HINT } from '@/components/RecipeForm';
+import { UsernameField, useUsernameStatus } from '@/components/UsernameField';
 import { useAuth } from '@/lib/auth';
 import { useMyProfile } from '@/lib/profile';
 import type { Visibility } from '@/lib/recipes';
@@ -12,8 +13,24 @@ import { colors, fonts } from '@/theme';
 
 export default function SettingsScreen() {
   const { user, signOut } = useAuth();
-  const displayName = user?.user_metadata?.display_name as string | undefined;
-  const { profile, saveDefaultVisibility } = useMyProfile();
+  const { profile, saveUsername, saveDefaultVisibility } = useMyProfile();
+  const displayName = profile?.displayName ?? (user?.user_metadata?.display_name as string | undefined);
+  const [username, setUsername] = useState<string | null>(null); // null = not editing
+  const usernameStatus = useUsernameStatus(username ?? '', profile?.username);
+  const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
+  const [savingUsername, setSavingUsername] = useState(false);
+
+  const submitUsername = async () => {
+    if (username == null || usernameStatus !== 'available') return;
+    setSavingUsername(true);
+    const err = await saveUsername(username);
+    setSavingUsername(false);
+    if (err) setUsernameMessage(err);
+    else {
+      setUsername(null);
+      setUsernameMessage('Saved. Old mentions of you still link to your profile.');
+    }
+  };
   const [pending, setPending] = useState<Visibility | null>(null);
   const [sharingMessage, setSharingMessage] = useState<string | null>(null);
   const sharing = pending ?? profile?.defaultVisibility ?? 'friends';
@@ -61,6 +78,47 @@ export default function SettingsScreen() {
           <Text style={styles.sectionLabel}>Account</Text>
           {displayName ? <Text style={styles.name}>{displayName}</Text> : null}
           <Text style={styles.email}>{user?.email}</Text>
+
+          <Text style={[styles.name, { marginTop: 12, fontSize: 14 }]}>Username</Text>
+          {username == null ? (
+            <View style={styles.usernameRow}>
+              <Text style={styles.handle}>@{profile?.username ?? '…'}</Text>
+              <HoverButton
+                onPress={() => {
+                  setUsername(profile?.username ?? '');
+                  setUsernameMessage(null);
+                }}
+                style={({ hovered, pressed }) => [styles.smallButton, (hovered || pressed) && { backgroundColor: colors.hover }]}
+              >
+                <Text style={styles.buttonText}>Change</Text>
+              </HoverButton>
+            </View>
+          ) : (
+            <View style={{ gap: 8, width: '100%', maxWidth: 360 }}>
+              <UsernameField value={username} onChange={setUsername} status={usernameStatus} onSubmitEditing={submitUsername} />
+              <View style={styles.usernameRow}>
+                <HoverButton
+                  onPress={submitUsername}
+                  disabled={usernameStatus !== 'available' || savingUsername}
+                  style={({ hovered, pressed }) => [
+                    styles.smallButton,
+                    styles.primaryButton,
+                    (hovered || pressed) && { backgroundColor: colors.primaryDark },
+                    (usernameStatus !== 'available' || savingUsername) && { opacity: 0.5 },
+                  ]}
+                >
+                  <Text style={[styles.buttonText, { color: colors.bg }]}>{savingUsername ? 'Saving…' : 'Save'}</Text>
+                </HoverButton>
+                <HoverButton
+                  onPress={() => setUsername(null)}
+                  style={({ hovered, pressed }) => [styles.smallButton, (hovered || pressed) && { backgroundColor: colors.hover }]}
+                >
+                  <Text style={styles.buttonText}>Cancel</Text>
+                </HoverButton>
+              </View>
+            </View>
+          )}
+          {usernameMessage ? <Text style={styles.email}>{usernameMessage}</Text> : null}
           <HoverButton
             onPress={signOut}
             style={({ hovered, pressed }) => [styles.button, (hovered || pressed) && { backgroundColor: colors.hover }]}
@@ -106,5 +164,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  usernameRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  handle: { fontFamily: fonts.medium, fontSize: 15, color: colors.textSoft },
+  smallButton: {
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryButton: { backgroundColor: colors.primary, borderColor: colors.primary },
   buttonText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primaryDark },
 });

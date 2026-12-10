@@ -15,6 +15,7 @@ type AuthState = {
     email: string,
     password: string,
     displayName: string,
+    username: string,
   ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   signOut: () => Promise<void>;
 };
@@ -47,13 +48,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       return { error: error ? friendlyError(error.message) : null };
     },
-    async signUp(email, password, displayName) {
+    async signUp(email, password, displayName, username) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          // Read by the handle_new_user trigger to fill profiles.display_name.
-          data: { display_name: displayName },
+          // Read by the handle_new_user trigger to fill in the new profile.
+          data: { display_name: displayName, username },
           // Send the confirmation link back to whichever site the user signed up on
           // (localhost or the Vercel URL). It must be in Supabase's Redirect URLs list.
           emailRedirectTo: Platform.OS === 'web' ? window.location.origin : undefined,

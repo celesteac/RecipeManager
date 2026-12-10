@@ -15,6 +15,9 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=$(npx supabase status -o json | node -pe "JSON.par
 npm run test:ui -- /tmp/weblocal
 node supabase/tests/integration/covers-drag.e2e.mjs /tmp/weblocal
 node supabase/tests/integration/friends.e2e.mjs /tmp/weblocal   # friends page and profiles
+# @mentions, chips and usernames: no stack needed, Supabase calls are answered with canned data
+EXPO_PUBLIC_SUPABASE_URL=https://fake.supabase.co EXPO_PUBLIC_SUPABASE_ANON_KEY=anon npx expo export --platform web --output-dir /tmp/webmock
+node supabase/tests/integration/mentions.mock.e2e.mjs /tmp/webmock
 ```
 
 - `database/recipes_test.sql`: pgTAP tests, each run inside a rolled-back transaction.

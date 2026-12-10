@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-nat
 type Props = {
   href: Href;
   style: (state: { hovered: boolean; pressed: boolean }) => StyleProp<ViewStyle>;
-  children: ReactNode;
+  children: ReactNode | ((state: { hovered: boolean; pressed: boolean }) => ReactNode);
   'aria-label'?: string;
 };
 
@@ -29,7 +29,7 @@ export function HoverLink({ href, style, children, ...rest }: Props) {
         onPressOut={() => setPressed(false)}
         style={StyleSheet.flatten(style({ hovered, pressed }))}
       >
-        {children}
+        {typeof children === 'function' ? children({ hovered, pressed }) : children}
       </Pressable>
     </Link>
   );

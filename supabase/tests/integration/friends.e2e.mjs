@@ -136,7 +136,7 @@ try {
   const { data: copies } = await admin.from('recipes').select('id, owner_id, visibility, cloned_from_id').eq('owner_id', tess.id).eq('title', 'Shakshuka');
   check('copy belongs to Tess and follows her default sharing', copies?.length === 1 && copies[0].visibility === 'friends', JSON.stringify(copies));
   const { data: credit } = await admin.from('recipe_metadata').select('from_kitchen_of').eq('user_id', tess.id).eq('recipe_id', copies?.[0]?.id).single();
-  check('copy credits the person it was copied from', credit?.from_kitchen_of === 'Sam Test', JSON.stringify(credit));
+  check('copy credits the person it was copied from', credit?.from_kitchen_of === `@[${sam.id}]`, JSON.stringify(credit));
 
   await page.getByRole('button', { name: '✓ Friends ▾' }).click();
   await page.getByText('Remove friend').waitFor();

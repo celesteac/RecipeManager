@@ -22,6 +22,7 @@ import { DragList } from './DragList';
 import { HoverButton } from './HoverButton';
 import { Icon, type IconName } from './Icon';
 import { Button, Section, useIsWide } from './ui';
+import { MentionInput } from './MentionInput';
 
 type Props = {
   initial: RecipeDraft;
@@ -197,7 +198,7 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
 
   const left = (
     <View style={[styles.col, wide && { flex: 1 }]}>
-      <Section title="Details">
+      <Section title="Details" style={{ zIndex: 10 }}>
         <View style={styles.cover}>
           {d.cover?.previewUrl ? (
             <Image source={{ uri: d.cover.previewUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="Cover photo" />
@@ -211,7 +212,7 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
         </View>
         <Field label="Title" value={d.title} onChange={(v) => set('title', v)} placeholder="e.g. Lemon Garlic Chicken" />
         <Field label="Description" value={d.description} onChange={(v) => set('description', v)} placeholder="A short intro shown under the title" multiline rows={2} />
-        <Field label="From the kitchen of" value={d.fromKitchenOf} onChange={(v) => set('fromKitchenOf', v)} placeholder="Whose recipe is this? (optional)" />
+        <KitchenField value={d.fromKitchenOf} onChange={(v) => set('fromKitchenOf', v)} />
         <Field label="Source URL" value={d.sourceUrl} onChange={(v) => set('sourceUrl', v)} placeholder="https://…" hint="Where this recipe came from. Optional." keyboard="url" />
       </Section>
       <Section title="Time and servings">
@@ -512,6 +513,18 @@ export const VISIBILITY_HINT: Record<Visibility, string> = {
 // ---------------------------------------------------------------------
 
 let fieldSeq = 0;
+
+function KitchenField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [id] = useState(() => `field-${fieldSeq++}`);
+  return (
+    <View style={{ gap: 6, zIndex: 10 }}>
+      <Text nativeID={id} style={styles.label}>
+        From the kitchen of
+      </Text>
+      <MentionInput value={value} onChange={onChange} labelledBy={id} placeholder="Whose recipe is this? Type @ to tag a friend (optional)" />
+    </View>
+  );
+}
 
 function Field({
   label,

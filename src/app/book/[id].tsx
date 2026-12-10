@@ -5,6 +5,7 @@ import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from '
 import { HoverButton } from '@/components/HoverButton';
 import { HoverLink } from '@/components/HoverLink';
 import { Icon } from '@/components/Icon';
+import { MentionText } from '@/components/UserChip';
 import { Grid, RecipeCard, Tag } from '@/components/RecipeCards';
 import { Breadcrumb, Button, Page, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
 import { describeFilter } from '@/data/sampleData';
@@ -205,9 +206,9 @@ function RecipeTable({ recipes, bookId, wide }: { recipes: RecipeSummary[]; book
               <Text role="cell" style={[styles.td, cell(COLUMNS[3].width)]}>
                 {r.servings ?? '—'}
               </Text>
-              <Text role="cell" style={[styles.td, cell(COLUMNS[4].width)]} numberOfLines={1}>
-                {r.fromKitchenOf ?? '—'}
-              </Text>
+              <View role="cell" style={[cell(COLUMNS[4].width), { overflow: 'hidden' }]}>
+                {r.fromKitchenOf ? <MentionText text={r.fromKitchenOf} style={styles.td} size={13} /> : <Text style={styles.td}>—</Text>}
+              </View>
               <View role="cell" style={cell(COLUMNS[5].width)}>
                 {r.favorite && (
                   <View aria-label="Favorite">
