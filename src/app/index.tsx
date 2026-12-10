@@ -50,9 +50,18 @@ export default function HomeScreen() {
               Recipe books
             </Text>
             {!wide && (
-              <HoverLink href="/profile" aria-label="Your profile" style={() => styles.avatar}>
-                <Icon name="profile" size={20} color={colors.primary} />
-              </HoverLink>
+              <View style={[styles.inline, { gap: 5 }]}>
+                <HoverLink
+                  href={{ pathname: '/feedback', params: { from: '/' } }}
+                  style={({ hovered }) => [styles.feedbackPill, hovered && { backgroundColor: colors.hover }]}
+                >
+                  <Icon name="megaphone" size={16} color={colors.primaryDark} />
+                  <Text style={styles.feedbackPillText}>Feedback</Text>
+                </HoverLink>
+                <HoverLink href="/profile" aria-label="Your profile" style={() => styles.avatar}>
+                  <Icon name="profile" size={20} color={colors.primary} />
+                </HoverLink>
+              </View>
             )}
           </View>
 
@@ -216,6 +225,18 @@ const styles = StyleSheet.create({
   h2: { fontFamily: fonts.headingSemibold, fontSize: 17, color: colors.text },
   muted: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
   link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
+  feedbackPill: {
+    height: 40,
+    paddingHorizontal: 9,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  feedbackPillText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.primaryDark },
   avatar: {
     width: 40,
     height: 40,
