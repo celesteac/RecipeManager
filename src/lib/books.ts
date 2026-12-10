@@ -4,6 +4,7 @@ import type { ImagePickerAsset } from 'expo-image-picker';
 
 import { uploadPhoto } from './recipeForm';
 import type { RecipeFilter } from './recipeFilter';
+import type { Visibility } from './recipes';
 import { cleanFilter } from './recipeFilter';
 import { supabase } from './supabase';
 
@@ -42,7 +43,7 @@ export async function createBook(
 }
 
 /** Rename a book, or change its description or a smart book's filter. */
-export async function updateBook(id: string, changes: { name?: string; description?: string | null; filter?: RecipeFilter }) {
+export async function updateBook(id: string, changes: { name?: string; description?: string | null; filter?: RecipeFilter; visibility?: Visibility }) {
   const row: Record<string, unknown> = {};
   if (changes.name !== undefined) {
     if (!changes.name.trim()) throw new Error('Give the book a name.');
@@ -50,6 +51,7 @@ export async function updateBook(id: string, changes: { name?: string; descripti
   }
   if (changes.description !== undefined) row.description = changes.description?.trim() || null;
   if (changes.filter !== undefined) row.filter = cleanFilter(changes.filter);
+  if (changes.visibility !== undefined) row.visibility = changes.visibility;
   const { error } = await supabase.from('recipe_books').update(row).eq('id', id);
   if (error) throw new Error(error.message);
 }

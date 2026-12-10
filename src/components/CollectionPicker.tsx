@@ -1,8 +1,9 @@
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { addToCollection, removeFromCollection } from '@/lib/books';
+import { useDismiss } from '@/lib/useDismiss';
 import { useLibrary } from '@/lib/library';
 import { colors, fonts } from '@/theme';
 import { HoverButton } from './HoverButton';
@@ -16,6 +17,8 @@ import { Icon } from './Icon';
 export function CollectionsRow({ recipeId }: { recipeId: string }) {
   const library = useLibrary();
   const [open, setOpen] = useState(false);
+  const popRef = useDismiss(open, () => setOpen(false));
+  const narrow = useWindowDimensions().width < 500;
   const [find, setFind] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +56,8 @@ export function CollectionsRow({ recipeId }: { recipeId: string }) {
           </HoverButton>
         </View>
       ))}
-      <View style={{ position: 'relative', zIndex: 40 }}>
+      {/* On phones the list hangs from the whole row, so it fits on screen. */}
+      <View ref={popRef} style={{ position: narrow ? 'static' : 'relative', zIndex: 40 }}>
         <HoverButton
           onPress={() => setOpen(!open)}
           style={({ hovered }) => [styles.addBtn, hovered && { backgroundColor: colors.hover }]}
@@ -62,7 +66,7 @@ export function CollectionsRow({ recipeId }: { recipeId: string }) {
           <Text style={styles.addText}>+ Add to collection</Text>
         </HoverButton>
         {open && (
-          <View style={styles.pop} role="dialog" aria-label="Your collections">
+          <View style={[styles.pop, narrow && styles.popNarrow]} role="dialog" aria-label="Your collections">
             <Text style={styles.popHead}>Your collections</Text>
             {collections.length > 4 && (
               <View style={styles.find}>
@@ -147,6 +151,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   addText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
+  popNarrow: { top: '100%', marginTop: 6, left: 0, right: 0, width: 'auto' },
   pop: {
     position: 'absolute',
     top: 38,

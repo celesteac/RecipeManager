@@ -5,18 +5,25 @@ import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-na
 import { HoverButton } from '@/components/HoverButton';
 import { Icon } from '@/components/Icon';
 import { Menu } from '@/components/People';
+import { Segmented } from '@/components/RecipeForm';
 import { Grid, RecipeCard } from '@/components/RecipeCards';
 import { RecipeTable } from '@/components/RecipeTable';
 import { Breadcrumb, Button, Page, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
+import { useDismiss } from '@/lib/useDismiss';
 import { deleteBook, removeFromCollection, reorderCollection, updateBook } from '@/lib/books';
 import { recipesInBook, useLibrary } from '@/lib/library';
 import { describeFilter } from '@/lib/recipeFilter';
-import type { RecipeSummary } from '@/lib/recipes';
+import type { RecipeSummary, Visibility } from '@/lib/recipes';
 import { colors, fonts } from '@/theme';
 
 type Sort = 'own' | 'recent' | 'name' | 'time';
 const SORT_LABELS: Record<Sort, string> = { own: 'Your order', recent: 'Recently added', name: 'Name', time: 'Total time' };
 const PAGE_SIZE = 25;
+const SHARING_HINT: Record<Visibility, string> = {
+  private: 'Only you can see it.',
+  friends: 'Your friends can see it on your profile, with the recipes in it they can already open.',
+  public: 'Anyone can see it on your profile, with the recipes in it they can already open.',
+};
 const BOOK_SHARING = { private: 'private', friends: 'shared with friends', public: 'public' } as const;
 
 /** A recipe book: a collection you picked by hand, or a smart book that fills itself from a filter. */
@@ -34,7 +41,8 @@ export default function BookScreen() {
   const [shown, setShown] = useState(PAGE_SIZE);
   const [toast, setToast] = useState('');
   const [menu, setMenu] = useState(false);
-  const [editing, setEditing] = useState<'name' | 'description' | null>(null);
+  const menuRef = useDismiss(menu, () => setMenu(false));
+  const [editing, setEditing] = useState<'name' | 'description' | 'sharing' | null>(null);
   const [draft, setDraft] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -90,6 +98,7 @@ export default function BookScreen() {
   const saveEdit = () =>
     run(async () => {
       if (editing === 'name') await updateBook(book.id, { name: draft });
+      else if (editing === 'sharing') await updateBook(book.id, { visibility: draft as Visibility });
       else await updateBook(book.id, { description: draft });
       setEditing(null);
     });
@@ -122,6 +131,7 @@ export default function BookScreen() {
   const menuItems = [
     { label: 'Rename', onPress: () => (setMenu(false), setDraft(book.name), setEditing('name')) },
     { label: 'Edit description', onPress: () => (setMenu(false), setDraft(book.description ?? ''), setEditing('description')) },
+    { label: 'Sharing', onPress: () => (setMenu(false), setDraft(book.visibility), setEditing('sharing')) },
     ...(collection ? [] : [{ label: 'Edit filter', onPress: () => (setMenu(false), router.push(`/filters?book=${book.id}` as Href)) }]),
     { label: 'Delete book…', danger: true, onPress: () => (setMenu(false), setConfirmDelete(true)) },
   ];
@@ -144,7 +154,7 @@ export default function BookScreen() {
         <View style={styles.actions}>
           <Button label="Share book" onPress={async () => setToast(await shareLink(`/book/${book.id}`, book.name))} />
           {canPrint && <Button label="Export PDF" onPress={printPage} />}
-          <View style={{ position: 'relative', zIndex: 30 }}>
+          <View ref={menuRef} style={{ position: 'relative', zIndex: 30 }}>
             <Button label="Edit ▾" icon="edit" onPress={() => setMenu(!menu)} />
             <Menu open={menu} items={menuItems} />
           </View>
@@ -155,7 +165,26 @@ export default function BookScreen() {
 
       {editing && (
         <View style={styles.editBox}>
-          <Text style={styles.label}>{editing === 'name' ? 'Book name' : 'Description'}</Text>
+          <Text style={styles.label}>{editing === 'name' ? 'Book name' : editing === 'sharing' ? 'Who can see this book?' : 'Description'}</Text>
+          {editing === 'sharing' ? (
+            <View style={{ gap: 6 }}>
+              <Segmented<Visibility>
+                options={[
+                  ['private', 'Private'],
+                  ['friends', 'Friends'],
+                  ['public', 'Public'],
+                ]}
+                value={draft as Visibility}
+                onChange={setDraft}
+                label="Book sharing"
+              />
+              <Text style={styles.muted}>
+                {collection
+                  ? SHARING_HINT[draft as Visibility]
+                  : 'Smart books are only ever shown to you, so this has no effect yet.'}
+              </Text>
+            </View>
+          ) : (
           <TextInput
             value={draft}
             onChangeText={setDraft}
@@ -165,6 +194,7 @@ export default function BookScreen() {
             onSubmitEditing={editing === 'name' ? saveEdit : undefined}
             style={[styles.input, editing === 'description' && { height: 70, paddingTop: 10, textAlignVertical: 'top' }]}
           />
+          )}
           <View style={styles.actions}>
             <Button small label={busy ? 'Saving…' : 'Save'} primary disabled={busy || (editing === 'name' && !draft.trim())} onPress={saveEdit} />
             <Button small label="Cancel" onPress={() => setEditing(null)} />

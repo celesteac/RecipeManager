@@ -5,7 +5,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(59);
 
 -- Ana and Ben are friends, Cy is a stranger.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -14,6 +14,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000c3', 'cy@test.local',  '{"display_name":"Cy"}');
 insert into public.friendships (requester_id, addressee_id, status) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b2', 'accepted');
+update public.profiles set username = 'benny' where id = '00000000-0000-0000-0000-0000000000b2';
 
 create function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
@@ -67,7 +68,7 @@ update public.recipe_metadata set is_favorite = true, made_it = true
   where recipe_id = (select id from ids where name = 'soup');
 update public.recipe_metadata set made_it = true, from_kitchen_of = 'Grandma Rosa'
   where recipe_id = (select id from ids where name = 'tacos');
-update public.recipe_metadata set is_favorite = true
+update public.recipe_metadata set is_favorite = true, from_kitchen_of = '@[00000000-0000-0000-0000-0000000000b2]'
   where recipe_id = (select id from ids where name = 'cookies');
 
 -- Ben has his own soup, which Ana must never get back.
@@ -133,6 +134,12 @@ select is(pg_temp.found(pg_temp.rule('from_kitchen_of', 'contains', '"grandma"')
   'from the kitchen of contains');
 select is(pg_temp.found(pg_temp.rule('from_kitchen_of', 'not_contains', '"grandma"')),
   array['Mystery Stew', 'Peanut Cookies', 'Tomato Soup'], 'not from the kitchen of (blank counts as not)');
+select is(pg_temp.found(pg_temp.rule('from_kitchen_of', 'contains', '"@benny"')), array['Peanut Cookies'],
+  'from the kitchen of a tagged friend, by @username');
+select is(pg_temp.found(pg_temp.rule('from_kitchen_of', 'contains', '"ben"')), array['Peanut Cookies'],
+  'from the kitchen of a tagged friend, by name');
+select is(pg_temp.found(pg_temp.rule('from_kitchen_of', 'not_contains', '"@benny"')),
+  array['Chicken Tacos', 'Mystery Stew', 'Tomato Soup'], 'not from the kitchen of a tagged friend');
 select is(pg_temp.found(pg_temp.rule('date_added', 'within_days', '1')),
   array['Chicken Tacos', 'Mystery Stew', 'Peanut Cookies', 'Tomato Soup'], 'added in the last day');
 select is(pg_temp.found(pg_temp.rule('date_added', 'older_than_days', '1')), '{}'::text[], 'added more than a day ago');

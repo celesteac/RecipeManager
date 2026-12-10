@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useDismiss } from '@/lib/useDismiss';
 import { colors, fonts } from '@/theme';
 import { HoverButton } from './HoverButton';
 import { Icon } from './Icon';
@@ -8,6 +9,8 @@ import { Icon } from './Icon';
 /**
  * A select box: shows the chosen option and opens a list under it.
  * `label` is the accessible name ("Rule 1 field").
+ * Pressing outside or Escape closes it. On web, with the box focused, the
+ * up and down arrow keys move through the options, and Enter or Space picks.
  */
 export function Dropdown<T extends string>({
   value,
@@ -23,11 +26,48 @@ export function Dropdown<T extends string>({
   style?: object;
 }) {
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
   const current = options.find((o) => o.value === value);
+  const ref = useDismiss(open, () => setOpen(false));
+
+  // Keyboard on web: arrows open the list and move the highlight; Enter or
+  // Space picks it; Tab closes it. Only while focus is inside this dropdown.
+  const state = useRef({ open, active, options, value, onChange });
+  state.current = { open, active, options, value, onChange };
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      const node = ref.current as unknown as HTMLElement | null;
+      if (!node || !node.contains(document.activeElement)) return;
+      const s = state.current;
+      const n = s.options.length;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        if (!s.open) {
+          setActive(Math.max(0, s.options.findIndex((o) => o.value === s.value)));
+          setOpen(true);
+        } else setActive((a) => (a + step + n) % n);
+      } else if ((e.key === 'Enter' || e.key === ' ') && s.open) {
+        setOpen(false);
+        s.onChange(s.options[s.active].value);
+      } else if (e.key === 'Tab') {
+        setOpen(false);
+        return;
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [ref]);
+
   return (
-    <View style={[{ position: 'relative' }, open && { zIndex: 50 }, style]}>
+    <View ref={ref} style={[{ position: 'relative' }, open && { zIndex: 50 }, style]}>
       <HoverButton
-        onPress={() => setOpen(!open)}
+        onPress={() => {
+          if (!open) setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+          setOpen(!open);
+        }}
         label={label}
         style={({ hovered }) => [styles.box, hovered && { borderColor: colors.primary }]}
       >
@@ -38,19 +78,25 @@ export function Dropdown<T extends string>({
       </HoverButton>
       {open && (
         <View role="list" aria-label={label} style={styles.list}>
-          {options.map((o) => (
-            <HoverButton
+          {options.map((o, i) => (
+            <Pressable
               key={o.value}
               onPress={() => {
                 setOpen(false);
                 onChange(o.value);
               }}
-              style={({ hovered }) => [styles.option, (hovered || o.value === value) && { backgroundColor: colors.hover }]}
+              onHoverIn={() => setActive(i)}
+              focusable={false}
+              style={[
+                styles.option,
+                o.value === value && { backgroundColor: colors.hover },
+                i === active && styles.optionActive,
+              ]}
             >
-              <Text aria-selected={o.value === value} style={styles.text}>
+              <Text aria-selected={o.value === value} style={[styles.text, i === active && { fontFamily: fonts.semibold }]}>
                 {o.label}
               </Text>
-            </HoverButton>
+            </Pressable>
           ))}
         </View>
       )}
@@ -90,4 +136,5 @@ const styles = StyleSheet.create({
     zIndex: 50,
   },
   option: { paddingVertical: 9, paddingHorizontal: 12 },
+  optionActive: { backgroundColor: colors.primaryTint },
 });

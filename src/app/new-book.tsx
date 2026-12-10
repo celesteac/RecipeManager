@@ -225,7 +225,7 @@ export default function NewBookScreen() {
           <Text role="heading" aria-level={2} style={styles.h2}>
             Choose the filter
           </Text>
-          <FilterRules filter={filter} onChange={setFilter} addStyle="button" />
+          <FilterRules filter={filter} onChange={setFilter} />
           <View style={styles.matchBar}>
             <Text style={styles.matchText}>
               {search.loading ? 'Finding recipes…' : `${matches.length} ${matches.length === 1 ? 'recipe matches' : 'recipes match'} right now`}

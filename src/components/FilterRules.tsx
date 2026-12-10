@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { useTags } from '@/lib/recipeForm';
+import { useDismiss } from '@/lib/useDismiss';
 import { FIELD_ORDER, FIELDS, type RecipeFilter, type Rule, type RuleField } from '@/lib/recipeFilter';
 import type { Visibility } from '@/lib/recipes';
 import { colors, fonts } from '@/theme';
 import { Dropdown } from './Dropdown';
+import { MentionInput } from './MentionInput';
 import { HoverButton } from './HoverButton';
 import { Icon } from './Icon';
 import { Segmented } from './RecipeForm';
@@ -132,6 +134,15 @@ function RuleValue({ rule, index, onChange }: { rule: Rule; index: number; onCha
     case 'tags':
       return <TagValue value={rule.value as string[]} onChange={onChange} label={label} />;
     case 'text':
+      if (rule.field === 'from_kitchen_of')
+        return (
+          <MentionInput
+            value={rule.value as string}
+            onChange={onChange}
+            label={label}
+            placeholder="Name, or type @ for a friend"
+          />
+        );
       return (
         <TextInput
           value={rule.value as string}
@@ -225,17 +236,22 @@ function NumberValue({ value, onChange, label, suffix }: { value: number; onChan
 function TagValue({ value, onChange, label }: { value: string[]; onChange: (v: string[]) => void; label: string }) {
   const { tags } = useTags();
   const [text, setText] = useState('');
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
   const add = (name: string) => {
     const clean = name.trim();
     if (clean && !value.some((v) => v.toLowerCase() === clean.toLowerCase())) onChange([...value, clean]);
     setText('');
   };
   const q = text.trim().toLowerCase();
-  const suggestions = q
-    ? tags.filter((t) => t.name.toLowerCase().includes(q) && !value.some((v) => v.toLowerCase() === t.name.toLowerCase())).slice(0, 6)
+  // Your tags, shown as soon as the box is focused, narrowed as you type.
+  const suggestions = open
+    ? tags
+        .filter((t) => (!q || t.name.toLowerCase().includes(q)) && !value.some((v) => v.toLowerCase() === t.name.toLowerCase()))
+        .slice(0, 10)
     : [];
   return (
-    <View style={{ position: 'relative' }}>
+    <View ref={ref} style={{ position: 'relative', zIndex: open ? 60 : undefined }}>
       <View style={[styles.input, styles.tagBox]}>
         {value.map((t) => (
           <View key={t} style={styles.tagChip}>
@@ -249,6 +265,7 @@ function TagValue({ value, onChange, label }: { value: string[]; onChange: (v: s
           value={text}
           onChangeText={(t) => (t.endsWith(',') ? add(t.slice(0, -1)) : setText(t))}
           onSubmitEditing={() => add(text)}
+          onFocus={() => setOpen(true)}
           submitBehavior="submit"
           placeholder="Add…"
           placeholderTextColor={colors.textMuted}

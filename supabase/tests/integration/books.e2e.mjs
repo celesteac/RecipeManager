@@ -94,7 +94,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.addInitScript((s) => localStorage.setItem('sb-127-auth-token', JSON.stringify(s)), signUp.session);
-const shot = async (name) => shots && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+const shot = async (name, fullPage = true) => shots && page.screenshot({ path: join(shots, `${name}.png`), fullPage });
 
 try {
   // --- Landing: books in two groups, then recipes, then the Notes preview --
@@ -104,7 +104,7 @@ try {
   const main = page.locator('main, [role="main"]').first();
   const area = (await main.count()) ? main : page;
   check('Collections and Smart books groups', (await area.getByText('Collections', { exact: true }).count()) > 0 && (await area.getByText('Smart books', { exact: true }).count()) > 0);
-  check('smart book summary from its rules', (await page.getByText(/tag includes Dinner · total time ≤ 30 min · not made yet/).count()) > 0);
+  check('smart book card shows only a count', (await page.getByText('1 recipe', { exact: true }).count()) > 0 && (await page.getByText(/tag includes Dinner/).count()) === 0);
   check('collection count', (await page.getByText(/2 recipes/).count()) > 0);
   check('See all link', (await page.getByText('See all 4').count()) === 1);
   check('Notes preview is there', (await page.getByText('Coming soon').count()) === 1);
@@ -148,6 +148,37 @@ try {
   await page.getByText('Chicken Tacos').first().waitFor();
   check('total time ≤ 30 keeps the quick ones', (await page.getByText('Tomato Soup').count()) > 0);
   check('and leaves out the slow ones', (await page.getByText('Slow Roast').count()) === 0 && (await page.getByText('Peanut Cookies').count()) === 0);
+  // Dropdowns: arrow keys move through the options, and a press outside closes the list.
+  const field1 = page.getByRole('button', { name: 'Rule 1 condition' });
+  await field1.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.getByRole('list', { name: 'Rule 1 condition' }).waitFor();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Rule 1 condition' }).getByText('is at least').waitFor();
+  check('arrow keys and Enter pick a dropdown option', (await page.getByRole('list', { name: 'Rule 1 condition' }).count()) === 0);
+  await page.keyboard.press('ArrowUp'); // opens the list
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Rule 1 condition' }).getByText('is at most').waitFor();
+  await page.getByRole('button', { name: 'Rule 1 field' }).click();
+  await page.getByRole('list', { name: 'Rule 1 field' }).waitFor();
+  await page.getByText('Filters', { exact: true }).first().click();
+  await page.waitForTimeout(200);
+  check('a press outside closes the dropdown', (await page.getByRole('list', { name: 'Rule 1 field' }).count()) === 0);
+  // Tags: your tags show as soon as the box is focused.
+  await page.getByRole('button', { name: 'Add a Tags rule' }).click();
+  await page.getByLabel('Rule 2 value').focus();
+  await page.getByRole('button', { name: 'Dessert' }).waitFor();
+  check('tag suggestions show on focus', (await page.getByRole('button', { name: 'Dinner' }).count()) > 0);
+  await shot('books-filters-tags');
+  await page.getByRole('button', { name: 'Dessert' }).click();
+  check('picking a suggestion adds the tag', (await page.getByLabel('Remove Dessert').count()) === 1);
+  await page.getByLabel('Remove rule 2').click();
+  // From the kitchen of: typing @ offers friends (Bea has none, so just check it's a mention box).
+  await page.getByRole('button', { name: 'Add a From the kitchen of rule' }).click();
+  check('kitchen rule takes @username', (await page.getByPlaceholder('Name, or type @ for a friend').count()) === 1);
+  await page.getByLabel('Remove rule 2').click();
   await shot('books-filters');
 
   // --- Smart book page --------------------------------------------------
@@ -196,6 +227,17 @@ try {
   await page.getByRole('heading', { name: 'Party food' }).waitFor();
   check('rename', (await bea.from('recipe_books').select('name').eq('id', party.id).single()).data.name === 'Party food');
   await page.getByRole('button', { name: 'Edit ▾' }).click();
+  await page.getByText('Sharing', { exact: true }).click();
+  await page.getByRole('radiogroup', { name: 'Book sharing' }).getByRole('radio', { name: 'Friends' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText(/shared with friends/).waitFor();
+  check('change one book\'s sharing', (await bea.from('recipe_books').select('visibility').eq('id', party.id).single()).data.visibility === 'friends');
+  await page.getByRole('button', { name: 'Edit ▾' }).click();
+  await page.getByRole('menu').waitFor();
+  await page.getByRole('heading', { name: 'Party food' }).click();
+  await page.waitForTimeout(200);
+  check('a press outside closes the Edit menu', (await page.getByRole('menu').count()) === 0);
+  await page.getByRole('button', { name: 'Edit ▾' }).click();
   await page.getByText('Delete book…').click();
   await page.getByRole('button', { name: 'Delete book' }).click();
   await page.waitForURL((u) => !u.pathname.includes(party.id));
@@ -229,11 +271,22 @@ try {
   const { data: picnic } = await bea.from('recipe_books').select('visibility').eq('id', picnicId).single();
   check('the next new book uses it', picnic.visibility === 'friends', picnic.visibility);
 
-  // --- Phone width: landing page ----------------------------------------
+  // --- Phone width -------------------------------------------------------
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(app);
   await page.getByText('Quick dinners to try').first().waitFor();
   await shot('books-home-phone');
+  await page.goto(`${app}/filters`);
+  await page.getByRole('button', { name: 'Add a Total time rule' }).click();
+  await page.getByText('Chicken Tacos').first().waitFor();
+  await shot('books-filters-phone');
+  await page.goto(`${app}/book/${sweets.id}`);
+  await page.getByText('Peanut Cookies').first().waitFor();
+  await shot('books-collection-phone');
+  await page.goto(`${app}/recipe/${soup}`);
+  await page.getByText('+ Add to collection').click();
+  await page.getByRole('dialog', { name: 'Your collections' }).waitFor();
+  await shot('books-recipe-collections-phone', false);
 
   check('no page errors', errors.length === 0, errors.join(' | '));
 } finally {

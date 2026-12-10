@@ -93,7 +93,7 @@ export function LibraryBookCard({ book, compact }: { book: LibraryBook; compact?
   return (
     <BookCard
       name={book.name}
-      meta={book.summary ? `${count} · ${book.summary}` : count}
+      meta={count}
       href={`/book/${book.id}` as Href}
       compact={compact}
       coverUrl={book.coverUrl}

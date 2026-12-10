@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   byline: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, zIndex: 20 },
-  titleBlock: { gap: 6, flexShrink: 1, flexGrow: 1, flexBasis: 420, minWidth: 0 },
+  titleBlock: { gap: 6, flexShrink: 1, flexGrow: 1, flexBasis: 420, minWidth: 0, zIndex: 2 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   small: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
   kitchen: { fontFamily: fonts.regular, fontSize: 16, color: colors.textSoft, marginTop: 4 },
