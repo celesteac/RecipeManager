@@ -208,7 +208,7 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
         </View>
         <Field label="Title" value={d.title} onChange={(v) => set('title', v)} placeholder="e.g. Lemon Garlic Chicken" />
         <Field label="Description" value={d.description} onChange={(v) => set('description', v)} placeholder="A short intro shown under the title" multiline rows={2} />
-        <Field label="From the kitchen of" value={d.fromKitchenOf} onChange={(v) => set('fromKitchenOf', v)} placeholder={mode === 'add' ? 'You, unless you name someone' : 'Whose recipe is this?'} />
+        <Field label="From the kitchen of" value={d.fromKitchenOf} onChange={(v) => set('fromKitchenOf', v)} placeholder="Whose recipe is this? (optional)" />
         <Field label="Source URL" value={d.sourceUrl} onChange={(v) => set('sourceUrl', v)} placeholder="https://…" hint="Where this recipe came from. Optional." keyboard="url" />
       </Section>
       <Section title="Time and servings">
@@ -491,7 +491,7 @@ function nutritionKeys(n: Record<string, unknown> | null) {
   return [...base, ...extra];
 }
 
-const VISIBILITY_HINT: Record<Visibility, string> = {
+export const VISIBILITY_HINT: Record<Visibility, string> = {
   private: 'Only you can see it.',
   friends: 'Your friends can see and copy it.',
   public: 'Public recipes can be copied by anyone.',
@@ -582,7 +582,7 @@ function Chip({ label, on, dashed, onPress }: { label: string; on?: boolean; das
   );
 }
 
-function Segmented<T extends string>({
+export function Segmented<T extends string>({
   options,
   value,
   onChange,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from './auth';
+import type { Visibility } from './recipes';
 import { supabase } from './supabase';
 
 export type Profile = {
@@ -9,6 +10,8 @@ export type Profile = {
   displayName: string | null;
   bio: string | null;
   createdAt: string;
+  /** Who sees new recipes and copies unless the person picks otherwise. */
+  defaultVisibility: Visibility;
 };
 
 /** The signed-in user's profile row and their friend count. */
@@ -25,7 +28,7 @@ export function useMyProfile() {
     const [profileRes, friendsRes] = await Promise.all([
       supabase
         .from('profiles')
-        .select('id, username, display_name, bio, created_at')
+        .select('id, username, display_name, bio, created_at, default_visibility')
         .eq('id', user.id)
         .maybeSingle(),
       supabase
@@ -45,6 +48,7 @@ export function useMyProfile() {
         displayName: p.display_name,
         bio: p.bio,
         createdAt: p.created_at,
+        defaultVisibility: p.default_visibility ?? 'friends',
       });
     }
     setFriendCount(friendsRes.count ?? 0);
@@ -70,6 +74,18 @@ export function useMyProfile() {
     [user?.id, load],
   );
 
-  return { profile, friendCount, loading, error, save };
+  /** Change who sees new recipes by default. Returns an error message, or null. */
+  const saveDefaultVisibility = useCallback(
+    async (v: Visibility) => {
+      if (!user) return 'Not signed in';
+      const { error } = await supabase.from('profiles').update({ default_visibility: v }).eq('id', user.id);
+      if (error) return error.message;
+      await load();
+      return null;
+    },
+    [user?.id, load],
+  );
+
+  return { profile, friendCount, loading, error, save, saveDefaultVisibility };
 }
 
