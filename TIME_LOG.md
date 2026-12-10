@@ -2,9 +2,9 @@
 
 Goal: 30–40 hours total.
 
-**Total hours:** 14.5
+**Total hours:** 28.5
 
- **Remaining hours:** 15.5
+ **Remaining hours:** 1.5
 
 | Date  | Hours | Task / Description |
 |-------|-------|--------------------|
@@ -24,12 +24,12 @@ Goal: 30–40 hours total.
 | 12/06 | 0.5   | trying to pick a logo for the app |
 | 12/07 | 0.5   | finishing off app design PRs |
 | 12/07 | 0.5   | reviewing ERD |
-| 12/07 | 0.5   | collaboration - listening to project presentations |
-| / |    |  |
-| / |    |  |
-| / |    |  |
-| / |    |  |
-| / |    |  |
+| 12/07 | 0.5   | collaboration - listening to project presentations - meeting with peers|
+| 12/07 | 2.5   | supabase schema, auth, test data, connecting to app, implementing other main pages with data |
+| 12/08 | 2.5   | implementing recipe add edit delete functionality and ui changes |
+| 12/09 | 4     | implementing, testing, and iterating on friends and sharing recipes and related features |
+| 12/09 | 3     | implementing and testing recipe books and filters and searching |
+| 12/09 | 0.5   | user testing with a peer |
 | / |    |  |
 | / |    |  |
 
