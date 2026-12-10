@@ -25,7 +25,8 @@ export type IconName =
   | 'edit'
   | 'trash'
   | 'up'
-  | 'down';
+  | 'down'
+  | 'grip';
 
 type Props = { name: IconName; size?: number; color?: string; filled?: boolean };
 
@@ -124,6 +125,10 @@ export function Icon({ name, size = 20, color = 'currentColor', filled }: Props)
       {name === 'trash' && <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" {...stroke} />}
       {name === 'up' && <Path d="M6 15l6-6 6 6" {...stroke} />}
       {name === 'down' && <Path d="M6 9l6 6 6-6" {...stroke} />}
+      {name === 'grip' &&
+        [6, 12, 18].flatMap((cy) =>
+          [9, 15].map((cx) => <Circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" fill={color} />),
+        )}
     </Svg>
   );
 }

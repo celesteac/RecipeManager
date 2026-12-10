@@ -18,6 +18,7 @@ import {
 } from '@/lib/recipeForm';
 import type { Visibility } from '@/lib/recipes';
 import { colors, fonts } from '@/theme';
+import { DragList } from './DragList';
 import { HoverButton } from './HoverButton';
 import { Icon, type IconName } from './Icon';
 import { Button, Section, useIsWide } from './ui';
@@ -67,14 +68,16 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
   const set = <K extends keyof RecipeDraft>(k: K, v: RecipeDraft[K]) => setD((prev) => ({ ...prev, [k]: v }));
   const setIng = (i: number, patch: Partial<IngredientDraft>) =>
     setD((prev) => ({ ...prev, ingredients: prev.ingredients.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
-  const moveIng = (i: number, by: -1 | 1) =>
+  /** Move row `from` so it ends up at index `to` (drag and the arrow buttons). */
+  const moveIngTo = (from: number, to: number) =>
     setD((prev) => {
+      if (to < 0 || to >= prev.ingredients.length || to === from) return prev;
       const list = [...prev.ingredients];
-      const j = i + by;
-      if (j < 0 || j >= list.length) return prev;
-      [list[i], list[j]] = [list[j], list[i]];
+      const [row] = list.splice(from, 1);
+      list.splice(to, 0, row);
       return { ...prev, ingredients: list };
     });
+  const moveIng = (i: number, by: -1 | 1) => moveIngTo(i, i + by);
   /** Insert a blank ingredient after row i (or at the end) and focus it. */
   const addIngAfter = (i?: number) => {
     const row = blankIngredient();
@@ -278,6 +281,7 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
         <SectionHead title="Ingredients" hint={Platform.OS === 'web' ? 'Enter adds the next ingredient. Paste a list into a name to split it.' : 'Paste a list into a name to split it.'} />
         {wide && (
           <View style={styles.ingHead} aria-hidden>
+            <View style={{ width: 22 }} />
             <Text style={[styles.colLabel, { width: 64 }]}>Qty</Text>
             <Text style={[styles.colLabel, { width: 84 }]}>Unit</Text>
             <Text style={[styles.colLabel, { flex: 2 }]}>Ingredient</Text>
@@ -285,10 +289,15 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
             <View style={{ width: 108 }} />
           </View>
         )}
-        <View style={{ gap: wide ? 6 : 14 }}>
-          {d.ingredients.map((ing, i) =>
+        <DragList
+          items={d.ingredients}
+          keyOf={(ing) => ing.key}
+          gap={wide ? 6 : 14}
+          onMove={moveIngTo}
+          renderItem={(ing, i, handle) =>
             ing.heading ? (
-              <View key={ing.key} style={[styles.ingRow, i > 0 && { marginTop: 10 }]}>
+              <View style={[styles.ingRow, i > 0 && { marginTop: 10 }]}>
+                {handle}
                 <TextInput
                   aria-label={`Subheading ${i + 1}`}
                   value={ing.name}
@@ -304,7 +313,8 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
                 <IconButton icon="close" label={`Remove subheading ${i + 1}`} onPress={() => removeIng(i)} />
               </View>
             ) : (
-            <View key={ing.key} style={[styles.ingRow, !wide && styles.ingRowNarrow]}>
+            <View style={[styles.ingRow, !wide && styles.ingRowNarrow]}>
+              {handle}
               <TextInput autoFocus={ing.key === focusKey} onSubmitEditing={() => addIngAfter(i)} aria-label={`Ingredient ${i + 1} quantity`} value={ing.quantity} onChangeText={(v) => setIng(i, { quantity: v })} placeholder="Qty" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, { width: 64 }]} />
               <TextInput onSubmitEditing={() => addIngAfter(i)} aria-label={`Ingredient ${i + 1} unit`} value={ing.unit} onChangeText={(v) => setIng(i, { unit: v })} placeholder="Unit" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, { width: 84 }]} />
               <TextInput onSubmitEditing={() => addIngAfter(i)} aria-label={`Ingredient ${i + 1} name`} value={ing.name} onChangeText={(v) => pasteIntoName(i, v)} placeholder="Ingredient" placeholderTextColor={colors.textMuted} style={[styles.input, styles.small, wide ? { flex: 2, minWidth: 0 } : styles.fullRow]} />
@@ -313,9 +323,9 @@ export function RecipeForm({ initial, mode, cancelHref, footerStart, onAddAnothe
               <IconButton icon="down" label={`Move ingredient ${i + 1} down`} onPress={() => moveIng(i, 1)} disabled={i === d.ingredients.length - 1} />
               <IconButton icon="close" label={`Remove ingredient ${i + 1}`} onPress={() => removeIng(i)} />
             </View>
-            ),
-          )}
-        </View>
+            )
+          }
+        />
         <View style={styles.row8}>
           <Pressable role="button" onPress={() => addIngAfter()} style={styles.textBtn}>
             <Text style={styles.textBtnLabel}>+ Add ingredient</Text>
