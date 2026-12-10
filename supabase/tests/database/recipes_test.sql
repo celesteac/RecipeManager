@@ -56,7 +56,7 @@ select is((select owner_id from public.recipes where id = (select id from ids wh
 select is((select from_kitchen_of from public.recipe_metadata
            where recipe_id = (select id from ids where name = 'soup')
              and user_id = '00000000-0000-0000-0000-0000000000a1'),
-  'Ana', 'trigger made the owner''s recipe_metadata row with their display name');
+  null, 'trigger made the owner''s recipe_metadata row, with "from the kitchen of" left blank');
 select results_eq(
   $$select position, section, quantity, unit, name, note from public.recipe_ingredients
     where recipe_id = (select id from ids where name = 'soup') order by position$$,

@@ -91,7 +91,7 @@ try {
   check('subheading shows on the recipe page', await page.getByRole('heading', { name: 'Salsa' }).isVisible());
   check('quantity parsed and formatted', await page.getByText('1½ lb ground beef').isVisible());
   check('sharing defaulted to Friends', await page.getByText('Friends', { exact: true }).first().isVisible());
-  check('kitchen defaulted to the owner', await page.getByText('Tess').first().isVisible());
+  check('blank kitchen is left out of the header', (await page.getByText('From the kitchen of').count()) === 0);
   check('source link shows a preview', await page.getByText('example.com/tacos/best-ever', { exact: true }).isVisible());
   check('"Original recipe" label before the link', await page.getByText('Original recipe:').isVisible());
   {

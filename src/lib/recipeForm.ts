@@ -360,7 +360,7 @@ export async function saveDraft(d: RecipeDraft, userId: string): Promise<string>
     nutrition: d.nutrition,
   };
   // Left blank on a new recipe, the database trigger fills in your name.
-  if (d.id || d.fromKitchenOf.trim()) recipe.from_kitchen_of = d.fromKitchenOf;
+  recipe.from_kitchen_of = d.fromKitchenOf; // blank stays blank
   if (coverImageId !== undefined) recipe.cover_image_id = coverImageId;
 
   const ingredients = draftToRows(d.ingredients);
