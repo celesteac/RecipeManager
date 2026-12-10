@@ -12,6 +12,8 @@ export type IconName =
   | 'filters'
   | 'heart'
   | 'check'
+  | 'circle'
+  | 'circleCheck'
   | 'send'
   | 'share'
   | 'printer'
@@ -84,6 +86,13 @@ export function Icon({ name, size = 20, color = 'currentColor', filled }: Props)
         </>
       )}
       {name === 'check' && <Path d="M5 12l5 5L20 7" {...stroke} />}
+      {name === 'circle' && <Circle cx="12" cy="12" r="9" {...stroke} />}
+      {name === 'circleCheck' && (
+        <>
+          <Circle cx="12" cy="12" r="9" {...stroke} fill={color} />
+          <Path d="M8 12.5l2.7 2.7L16.2 9.5" {...stroke} stroke="#FFFDF7" strokeWidth={2.2} />
+        </>
+      )}
       {name === 'send' && <Path d="M4 12l16-8-6 16-3-7z" {...stroke} />}
       {name === 'share' && (
         <>
