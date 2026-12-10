@@ -103,8 +103,9 @@ select is((select recipe_count from public.friend_list() where id = '00000000-00
 -- Profile pages
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 insert into ids select 'ana_book', gen_random_uuid();
-insert into public.recipe_books (id, owner_id, name) values
-  ((select id from ids where name = 'ana_book'), '00000000-0000-0000-0000-0000000000a1', 'Pies');
+-- Books start private; this one is shared with friends.
+insert into public.recipe_books (id, owner_id, name, visibility) values
+  ((select id from ids where name = 'ana_book'), '00000000-0000-0000-0000-0000000000a1', 'Pies', 'friends');
 insert into public.recipe_book_recipes (book_id, recipe_id) values
   ((select id from ids where name = 'ana_book'), (select id from ids where name = 'friends_recipe')),
   ((select id from ids where name = 'ana_book'), (select id from ids where name = 'private_recipe'));

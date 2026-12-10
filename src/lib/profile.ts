@@ -13,6 +13,8 @@ export type Profile = {
   createdAt: string;
   /** Who sees new recipes and copies unless the person picks otherwise. */
   defaultVisibility: Visibility;
+  /** Who sees new recipe books on your profile. Starts at private. */
+  defaultBookVisibility: Visibility;
 };
 
 /** The signed-in user's profile row and their friend count. */
@@ -29,7 +31,7 @@ export function useMyProfile() {
     const [profileRes, friendsRes] = await Promise.all([
       supabase
         .from('profiles')
-        .select('id, username, display_name, bio, created_at, default_visibility')
+        .select('id, username, display_name, bio, created_at, default_visibility, default_book_visibility')
         .eq('id', user.id)
         .maybeSingle(),
       supabase
@@ -50,6 +52,7 @@ export function useMyProfile() {
         bio: p.bio,
         createdAt: p.created_at,
         defaultVisibility: p.default_visibility ?? 'friends',
+        defaultBookVisibility: p.default_book_visibility ?? 'private',
       });
     }
     setFriendCount(friendsRes.count ?? 0);
@@ -106,6 +109,18 @@ export function useMyProfile() {
     [user?.id, load],
   );
 
-  return { profile, friendCount, loading, error, save, saveUsername, saveDefaultVisibility };
+  /** Change who sees new recipe books by default. Returns an error message, or null. */
+  const saveDefaultBookVisibility = useCallback(
+    async (v: Visibility) => {
+      if (!user) return 'Not signed in';
+      const { error } = await supabase.from('profiles').update({ default_book_visibility: v }).eq('id', user.id);
+      if (error) return error.message;
+      await load();
+      return null;
+    },
+    [user?.id, load],
+  );
+
+  return { profile, friendCount, loading, error, save, saveUsername, saveDefaultVisibility, saveDefaultBookVisibility };
 }
 

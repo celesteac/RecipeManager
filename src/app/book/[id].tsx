@@ -8,8 +8,8 @@ import { Icon } from '@/components/Icon';
 import { MentionText } from '@/components/UserChip';
 import { Grid, RecipeCard, Tag } from '@/components/RecipeCards';
 import { Breadcrumb, Button, Page, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
-import { describeFilter } from '@/data/sampleData';
 import { recipesInBook, useLibrary } from '@/lib/library';
+import { describeFilter } from '@/lib/recipeFilter';
 import type { RecipeSummary } from '@/lib/recipes';
 import { colors, fonts } from '@/theme';
 
@@ -18,6 +18,7 @@ type Sort = 'recent' | 'name' | 'time';
 const SORT_LABELS: Record<Sort, string> = { recent: 'Recently added', name: 'Name', time: 'Total time' };
 const NEXT_SORT: Record<Sort, Sort> = { recent: 'name', name: 'time', time: 'recent' };
 const PAGE_SIZE = 25;
+const BOOK_SHARING = { private: 'private', friends: 'shared with friends', public: 'public' } as const;
 
 /** A recipe book: the signed-in user's recipes that match the book's saved filter. */
 export default function BookScreen() {
@@ -69,7 +70,7 @@ export default function BookScreen() {
           </Text>
           <Text style={styles.muted}>
             {loading ? 'Loading…' : `${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}`}
-            {book ? ` · ${book.kind === 'collection' ? 'collection' : 'saved recipe book'} · private` : ' · everything you’ve saved'}
+            {book ? ` · ${book.kind === 'collection' ? 'collection' : 'saved recipe book'} · ${BOOK_SHARING[book.visibility]}` : ' · everything you’ve saved'}
           </Text>
         </View>
         <View style={styles.actions}>
@@ -124,7 +125,7 @@ export default function BookScreen() {
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No recipes in this book yet</Text>
           <Text style={styles.muted}>
-            {book?.memberIds
+            {book?.kind === 'collection'
               ? 'Recipes you add to this book show up here.'
               : book
               ? 'Recipes you save that match this book’s filter show up here automatically.'

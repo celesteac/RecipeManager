@@ -99,7 +99,7 @@ function Sidebar() {
 
       <View style={styles.navList}>
         <Text style={styles.sectionLabel}>Recipe books</Text>
-        {books.length === 0 && <Text style={[styles.navSubText, styles.emptyBooks]}>No books with recipes yet</Text>}
+        {books.length === 0 && <Text style={[styles.navSubText, styles.emptyBooks]}>No recipe books yet</Text>}
         {books.map((book) => {
           const href = `/book/${book.id}` as Href;
           const on = isActive(pathname, href);

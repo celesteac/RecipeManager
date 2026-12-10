@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { HoverLink } from '@/components/HoverLink';
 import { Icon } from '@/components/Icon';
 import { Chip, Grid, LibraryBookCard, RecipeCard } from '@/components/RecipeCards';
-import { matchesQuickFilter, quickFilters, type QuickFilter } from '@/data/sampleData';
+import { matchesQuickFilter, quickFilters, type QuickFilter } from '@/data/quickFilters';
 import { useLibrary } from '@/lib/library';
 import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
 
@@ -87,7 +87,7 @@ export default function RecipesScreen() {
                 ? 'Loading your recipe books…'
                 : q
                 ? `No recipe books match “${query}”.`
-                : 'No recipe books yet. Books appear here once they have recipes in them.'}
+                : 'No recipe books yet.'}
             </Text>
           )}
 

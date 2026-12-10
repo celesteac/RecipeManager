@@ -255,7 +255,10 @@ export default function RecipeScreen() {
               label={recipe.mine.madeIt ? 'Made it' : 'I made it'}
               icon={recipe.mine.madeIt ? 'circleCheck' : 'circle'}
               selected={recipe.mine.madeIt}
-              onPress={toggleMadeIt}
+              onPress={async () => {
+                await toggleMadeIt();
+                library.reload(); // smart books can filter on "made it"
+              }}
             />
           )}
           {recipe.mine && (
