@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Logo } from '@/components/Logo';
+import { UsernameField, useUsernameStatus } from '@/components/UsernameField';
 import { HoverButton } from '@/components/HoverButton';
 import { useAuth } from '@/lib/auth';
 import { colors, fonts } from '@/theme';
@@ -24,6 +25,8 @@ export default function SignInScreen() {
   const { signIn, signUp } = useAuth();
   const [mode, setMode] = useState<Mode>('signIn');
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const usernameStatus = useUsernameStatus(username);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,10 +47,18 @@ export default function SignInScreen() {
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) return setError('Enter your email and password.');
     if (signingUp && password.length < 6) return setError('Use a password of at least 6 characters.');
+    if (signingUp && usernameStatus !== 'available')
+      return setError(
+        usernameStatus === 'taken'
+          ? `@${username} is taken. Try another username.`
+          : usernameStatus === 'checking'
+            ? 'Still checking your username. Try again in a moment.'
+            : 'Pick a username: 3 to 30 lowercase letters, numbers or _.',
+      );
 
     setBusy(true);
     if (signingUp) {
-      const res = await signUp(trimmedEmail, password, name.trim() || trimmedEmail.split('@')[0]);
+      const res = await signUp(trimmedEmail, password, name.trim() || username, username);
       if (res.error) setError(res.error);
       else if (res.needsConfirmation) {
         setNotice(`We sent a confirmation link to ${trimmedEmail}. Open it, then sign in here.`);
@@ -96,6 +107,14 @@ export default function SignInScreen() {
                   autoComplete="name"
                   style={styles.input}
                 />
+                <Text style={styles.hint}>What people see. Doesn’t need to be unique.</Text>
+              </Field>
+            )}
+
+            {signingUp && (
+              <Field label="Username">
+                <UsernameField value={username} onChange={setUsername} status={usernameStatus} />
+                <Text style={styles.hint}>How friends find and @mention you. You can change it later in Settings.</Text>
               </Field>
             )}
 
@@ -201,6 +220,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.text,
   },
+  hint: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
   error: { fontFamily: fonts.medium, fontSize: 13, color: '#A33A2B' },
   notice: { backgroundColor: colors.primaryTint, borderRadius: 10, padding: 12 },
   noticeText: { fontFamily: fonts.medium, fontSize: 13, color: colors.primaryDark },

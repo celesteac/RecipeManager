@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { IMAGE_BUCKET, signedImageUrls } from './images';
 import { formatQuantity } from './recipeDetail';
 import type { Visibility } from './recipes';
+import { toEditable, toStored } from './mentions';
 import { supabase } from './supabase';
 
 
@@ -303,7 +304,7 @@ export async function loadDraft(id: string, userId: string): Promise<RecipeDraft
     id: row.id,
     title: row.title,
     description: row.description ?? '',
-    fromKitchenOf: m.data?.from_kitchen_of ?? '',
+    fromKitchenOf: await toEditable(m.data?.from_kitchen_of), // @[id] -> @username
     sourceUrl: row.source_url ?? '',
     prepMinutes: str(row.prep_minutes),
     cookMinutes: str(row.cook_minutes),
@@ -359,8 +360,8 @@ export async function saveDraft(d: RecipeDraft, userId: string): Promise<string>
     notes: d.notes,
     nutrition: d.nutrition,
   };
-  // Left blank on a new recipe, the database trigger fills in your name.
-  recipe.from_kitchen_of = d.fromKitchenOf; // blank stays blank
+  // Blank stays blank. Typed @usernames are stored as @[id] mentions.
+  recipe.from_kitchen_of = await toStored(d.fromKitchenOf.trim());
   if (coverImageId !== undefined) recipe.cover_image_id = coverImageId;
 
   const ingredients = draftToRows(d.ingredients);

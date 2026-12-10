@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
+import { MentionText, UserChip } from '@/components/UserChip';
 import { Breadcrumb, Button, Page, Section, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useLibrary } from '@/lib/library';
@@ -215,21 +216,23 @@ export default function RecipeScreen() {
             {isOwner ? (
               <Text style={styles.small}>Your recipe</Text>
             ) : (
-              <Text style={styles.small}>
-                By{' '}
-                <Link href={`/user/${recipe.ownerId}` as Href} style={styles.ownerLink}>
-                  {recipe.ownerName ?? 'another cook'}
-                </Link>
-              </Text>
+              <View style={styles.byline}>
+                <Text style={styles.small}>By</Text>
+                <UserChip
+                  id={recipe.ownerId}
+                  person={{ id: recipe.ownerId, username: '', displayName: recipe.ownerName ?? 'another cook' }}
+                  size={13}
+                />
+              </View>
             )}
             <View style={styles.visibility}>
               <Text style={styles.visibilityText}>{VISIBILITY[recipe.visibility]}</Text>
             </View>
           </View>
           {kitchen ? (
-            <Text style={styles.kitchen}>
-              From the kitchen of <Text style={styles.strong}>{kitchen}</Text>
-            </Text>
+            <View style={{ marginTop: 4 }}>
+              <MentionText prefix="From the kitchen of" text={kitchen} style={[styles.kitchen, { marginTop: 0 }]} />
+            </View>
           ) : null}
           {recipe.sourceUrl ? (
             <Text style={styles.sourceLine} numberOfLines={1}>
@@ -305,7 +308,7 @@ const styles = StyleSheet.create({
   strong: { fontFamily: fonts.semibold, color: colors.text },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
   toast: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
-  ownerLink: { fontFamily: fonts.semibold, color: colors.primary },
+  byline: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
   titleBlock: { gap: 6, flexShrink: 1, flexGrow: 1, flexBasis: 420, minWidth: 0 },

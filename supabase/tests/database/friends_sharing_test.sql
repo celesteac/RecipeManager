@@ -134,7 +134,7 @@ select is((select visibility from public.recipes where id = (select id from ids 
 select is((select from_kitchen_of from public.recipe_metadata
            where recipe_id = (select id from ids where name = 'copy')
              and user_id = '00000000-0000-0000-0000-0000000000b2'),
-  'Ana Banana', 'the copy keeps the original kitchen');
+  '@[00000000-0000-0000-0000-0000000000a1]', 'the copy credits Ana with a mention');
 select results_eq($$select image_id, role from public.recipe_images where recipe_id = (select id from ids where name = 'copy')$$,
   $$select id, 'cover'::text from ids where name = 'cover_img'$$,
   'only the cover comes along, pointing at the same images row');
@@ -171,7 +171,7 @@ select is((select visibility from public.recipes where id = (select id from ids 
   'public', 'a copy uses the copier''s default sharing');
 select is((select from_kitchen_of from public.recipe_metadata
            where recipe_id = (select id from ids where name = 'copy_of_copy')),
-  'Ben', 'a copy of a copy credits the person it was copied from');
+  '@[00000000-0000-0000-0000-0000000000b2]', 'a copy of a copy credits the person it was copied from');
 insert into ids select 'cy_soup', public.save_recipe('{"title": "Cy soup"}');
 insert into ids select 'cy_secret', public.save_recipe('{"title": "Cy secret", "visibility": "private"}');
 select is((select visibility from public.recipes where id = (select id from ids where name = 'cy_soup')),
