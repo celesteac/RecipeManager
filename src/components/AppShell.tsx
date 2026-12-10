@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import { useLibrary } from '@/lib/library';
 import { useMyProfile } from '@/lib/profile';
+import { useFeedbackInboxCount } from '@/lib/useAdmin';
 import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
 import { HoverLink } from './HoverLink';
 import { Icon, type IconName } from './Icon';
@@ -32,7 +33,7 @@ function isActive(pathname: string, href: Href) {
   const path = typeof href === 'string' ? href : href.pathname;
   if (path === '/friends' && pathname.startsWith('/user/')) return true; // someone's profile
   if (path === '/') return pathname === '/' || pathname.startsWith('/recipes') || pathname.startsWith('/filters');
-  return pathname.startsWith(path);
+  return pathname === path || pathname.startsWith(`${path}/`);
 }
 
 /**
@@ -70,6 +71,7 @@ function ProfileCircle() {
 
 function Sidebar() {
   const pathname = usePathname();
+  const inbox = useFeedbackInboxCount();
   const { books } = useLibrary();
   return (
     <View style={styles.sidebar}>
@@ -158,6 +160,22 @@ function Sidebar() {
       </View>
 
       <View style={[styles.navList, styles.bottomNav]}>
+        {inbox.admin && (() => {
+          const on = isActive(pathname, '/feedback-inbox');
+          return (
+            <HoverLink href="/feedback-inbox"
+                style={({ hovered }) => [styles.navItem, hovered && !on && { backgroundColor: colors.hover }, on && styles.navItemOn]}
+              >
+                <Icon name="inbox" color={on ? colors.primaryDark : colors.text} />
+                <Text style={[styles.navText, on && styles.navTextOn]}>Feedback inbox</Text>
+                {inbox.open > 0 && (
+                  <View style={styles.countBadge}>
+                    <Text style={styles.countBadgeText}>{inbox.open}</Text>
+                  </View>
+                )}
+              </HoverLink>
+          );
+        })()}
         {footerNav.map((item) => {
           const on = isActive(pathname, item.href);
           // Feedback remembers the page you were on, so a bug report says where it happened.
@@ -267,6 +285,8 @@ const styles = StyleSheet.create({
   },
   addButtonText: { color: colors.surface, fontFamily: fonts.semibold, fontSize: 14 },
   navList: { gap: 2 },
+  countBadge: { marginLeft: 'auto', minWidth: 22, height: 22, paddingHorizontal: 7, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  countBadgeText: { fontFamily: fonts.bold, fontSize: 12, color: colors.bg },
   bottomNav: { marginTop: 'auto', paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.border },
   navItem: {
     flexDirection: 'row',
