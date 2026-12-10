@@ -11,11 +11,12 @@ import { HoverLink } from './HoverLink';
 import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
 
-type NavItem = { label: string; href: Href; icon: IconName };
+/** `soon`: not built yet. Shown grayed out with a "Soon" tag, and can't be opened. */
+type NavItem = { label: string; href: Href; icon: IconName; soon?: boolean };
 
 const mainNav: NavItem[] = [
   { label: 'Recipes', href: '/', icon: 'book' },
-  { label: 'AI chat', href: '/chat', icon: 'chat' },
+  { label: 'AI chat', href: '/chat', icon: 'chat', soon: true },
   { label: 'Friends', href: '/friends', icon: 'friends' },
   { label: 'Profile', href: '/profile', icon: 'profile' },
   { label: 'Settings', href: '/settings', icon: 'settings' },
@@ -83,6 +84,15 @@ function Sidebar() {
       <View accessibilityRole="navigation" aria-label="Main" style={styles.navList}>
         {mainNav.map((item) => {
           const on = isActive(pathname, item.href);
+          if (item.soon) {
+            return (
+              <View key={item.label} aria-disabled aria-label={`${item.label}, coming soon`} style={[styles.navItem, styles.soon]}>
+                <Icon name={item.icon} color={colors.textMuted} />
+                <Text style={[styles.navText, { color: colors.textMuted }]}>{item.label}</Text>
+                <SoonTag />
+              </View>
+            );
+          }
           return (
             <HoverLink key={item.label} href={item.href}
                 style={({ hovered }) => [
@@ -144,6 +154,15 @@ function Sidebar() {
   );
 }
 
+/** Small gray pill marking something that isn't built yet. */
+function SoonTag() {
+  return (
+    <View style={styles.soonTag}>
+      <Text style={styles.soonTagText}>Soon</Text>
+    </View>
+  );
+}
+
 function BottomTabs() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
@@ -165,6 +184,14 @@ function BottomTabs() {
                   <Icon name="plus" size={22} color={colors.surface} />
                 </View>
               </HoverLink>
+          );
+        }
+        if (tab.soon) {
+          return (
+            <View key={tab.label} aria-disabled aria-label={`${tab.label}, coming soon`} style={[styles.tab, styles.soon]}>
+              <Icon name={tab.icon} size={22} color={colors.textMuted} />
+              <Text style={[styles.tabText, { color: colors.textMuted }]}>Soon</Text>
+            </View>
           );
         }
         return (
@@ -258,6 +285,11 @@ const styles = StyleSheet.create({
   },
   tab: { minWidth: 56, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3 },
   tabText: { fontFamily: fonts.semibold, fontSize: 11 },
+
+  // Not built yet: grayed out, and nothing happens on click.
+  soon: { opacity: 0.5 },
+  soonTag: { marginLeft: 'auto', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 9, backgroundColor: colors.placeholder },
+  soonTagText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.textSoft },
   addTab: {
     width: 40,
     height: 40,
