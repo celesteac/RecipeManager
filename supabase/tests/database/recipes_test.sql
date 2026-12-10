@@ -56,7 +56,7 @@ select is((select owner_id from public.recipes where id = (select id from ids wh
 select is((select from_kitchen_of from public.recipe_metadata
            where recipe_id = (select id from ids where name = 'soup')
              and user_id = '00000000-0000-0000-0000-0000000000a1'),
-  'Ana', 'trigger made the owner''s recipe_metadata row with their display name');
+  null, 'trigger made the owner''s recipe_metadata row, with "from the kitchen of" left blank');
 select results_eq(
   $$select position, section, quantity, unit, name, note from public.recipe_ingredients
     where recipe_id = (select id from ids where name = 'soup') order by position$$,
@@ -136,14 +136,14 @@ select is((select count(*)::int from public.recipes where id = (select id from i
   0, 'a stranger cannot see a friends-only recipe');
 
 -- ---------------------------------------------------------------------
--- Copying keeps subheadings; copies start private
+-- Copying keeps subheadings; copies follow the copier's default sharing
 -- ---------------------------------------------------------------------
 select pg_temp.login('00000000-0000-0000-0000-0000000000b2');
 insert into ids select 'copy', public.clone_recipe((select id from ids where name = 'soup'));
 select is((select section from public.recipe_ingredients where recipe_id = (select id from ids where name = 'copy')),
   'Garnish', 'clone_recipe copies ingredient subheadings');
 select is((select visibility from public.recipes where id = (select id from ids where name = 'copy')),
-  'private', 'copies start private');
+  'friends', 'copies follow the copier''s default sharing (friends)');
 
 -- ---------------------------------------------------------------------
 -- Cover image

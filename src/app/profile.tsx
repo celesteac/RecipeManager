@@ -10,7 +10,7 @@ import { colors, fonts } from '@/theme';
 
 /** Your own profile: who you are, your recipe books, and your recipes. */
 export default function ProfileScreen() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { width } = useWindowDimensions();
   const phone = width < 600;
   const { profile, friendCount, loading, error, save } = useMyProfile();
@@ -106,7 +106,10 @@ export default function ProfileScreen() {
               <Button label="Cancel" onPress={() => setEditing(false)} />
             </>
           ) : (
-            <Button label="Edit profile" onPress={startEditing} />
+            <>
+              <Button label="Edit profile" onPress={startEditing} />
+              <Button label="Sign out" onPress={signOut} />
+            </>
           )}
         </View>
       </View>

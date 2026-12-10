@@ -212,7 +212,16 @@ export default function RecipeScreen() {
             {recipe.title}
           </Text>
           <View style={styles.metaRow}>
-            <Text style={styles.small}>{isOwner ? 'Your recipe' : `By ${recipe.ownerName ?? 'another cook'}`}</Text>
+            {isOwner ? (
+              <Text style={styles.small}>Your recipe</Text>
+            ) : (
+              <Text style={styles.small}>
+                By{' '}
+                <Link href={`/user/${recipe.ownerId}` as Href} style={styles.ownerLink}>
+                  {recipe.ownerName ?? 'another cook'}
+                </Link>
+              </Text>
+            )}
             <View style={styles.visibility}>
               <Text style={styles.visibilityText}>{VISIBILITY[recipe.visibility]}</Text>
             </View>
@@ -296,6 +305,7 @@ const styles = StyleSheet.create({
   strong: { fontFamily: fonts.semibold, color: colors.text },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
   toast: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
+  ownerLink: { fontFamily: fonts.semibold, color: colors.primary },
 
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
   titleBlock: { gap: 6, flexShrink: 1, flexGrow: 1, flexBasis: 420, minWidth: 0 },

@@ -82,7 +82,7 @@ function draftToRows(items: IngredientDraft[]): IngredientRow[] {
   return out;
 }
 
-export function emptyDraft(fromKitchenOf = ''): RecipeDraft {
+export function emptyDraft(fromKitchenOf = '', visibility: Visibility = 'friends'): RecipeDraft {
   return {
     id: null,
     title: '',
@@ -93,7 +93,7 @@ export function emptyDraft(fromKitchenOf = ''): RecipeDraft {
     cookMinutes: '',
     totalMinutes: '',
     servings: '',
-    visibility: 'friends',
+    visibility,
     materials: '',
     instructions: '',
     notes: '',
@@ -360,7 +360,7 @@ export async function saveDraft(d: RecipeDraft, userId: string): Promise<string>
     nutrition: d.nutrition,
   };
   // Left blank on a new recipe, the database trigger fills in your name.
-  if (d.id || d.fromKitchenOf.trim()) recipe.from_kitchen_of = d.fromKitchenOf;
+  recipe.from_kitchen_of = d.fromKitchenOf; // blank stays blank
   if (coverImageId !== undefined) recipe.cover_image_id = coverImageId;
 
   const ingredients = draftToRows(d.ingredients);
