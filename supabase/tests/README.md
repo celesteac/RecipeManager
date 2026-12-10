@@ -15,6 +15,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=$(npx supabase status -o json | node -pe "JSON.par
 npm run test:ui -- /tmp/weblocal
 node supabase/tests/integration/covers-drag.e2e.mjs /tmp/weblocal
 node supabase/tests/integration/friends.e2e.mjs /tmp/weblocal   # friends page and profiles
+node supabase/tests/integration/books.e2e.mjs /tmp/weblocal     # smart and collection books, book sharing setting
 # @mentions, chips and usernames: no stack needed, Supabase calls are answered with canned data
 EXPO_PUBLIC_SUPABASE_URL=https://fake.supabase.co EXPO_PUBLIC_SUPABASE_ANON_KEY=anon npx expo export --platform web --output-dir /tmp/webmock
 node supabase/tests/integration/mentions.mock.e2e.mjs /tmp/webmock
@@ -23,6 +24,8 @@ node supabase/tests/integration/mentions.mock.e2e.mjs /tmp/webmock
 - `database/recipes_test.sql`: pgTAP tests, each run inside a rolled-back transaction.
 - `database/friends_sharing_test.sql`: friend search and requests, copying a friend's recipe,
   shared cover photos and image cleanup.
+- `database/books_filters_test.sql`: `search_recipes` with every filter rule, bad filters,
+  smart and collection books (`my_book_recipes`), and who can see a book on a profile.
 - `integration/recipes.integration.mjs`: API-level test with three throwaway users
   (two friends and a stranger) and a fixture recipe site for the import function.
 - `integration/ui.e2e.mjs`: adds, edits and deletes a recipe in the real web build.
@@ -30,5 +33,7 @@ node supabase/tests/integration/mentions.mock.e2e.mjs /tmp/webmock
   ingredients into a new order (mouse on desktop, touch on a phone).
 - `integration/friends.e2e.mjs`: requests, search, a friend's and a stranger's profile, copying,
   and removing a friend, with five throwaway users.
+- `integration/books.e2e.mjs`: book counts and pages from the database, "I made it" moving a
+  recipe out of a smart book, and the default book sharing setting.
 - `integration/functions.env` lets the import function read the fixture site on the
   Docker host. It is only for local tests; never set it on the hosted project.

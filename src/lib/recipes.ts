@@ -11,6 +11,8 @@ export type RecipeSummary = {
   totalMinutes: number | null;
   tags: string[];
   favorite: boolean;
+  /** Marked "I made it". */
+  madeIt: boolean;
   servings: string | null;
   fromKitchenOf: string | null;
   visibility: Visibility;
@@ -28,6 +30,7 @@ export type Visibility = 'private' | 'friends' | 'public';
 // off it, so one request gets the recipe, its favorite flag and its tags.
 type Row = {
   is_favorite: boolean;
+  made_it: boolean;
   from_kitchen_of: string | null;
   saved_at: string;
   recipes: {
@@ -63,7 +66,7 @@ export function useMyRecipes() {
     const { data, error } = await supabase
       .from('recipe_metadata')
       .select(
-        'is_favorite, from_kitchen_of, saved_at, recipes(id, title, total_minutes, servings, visibility, owner_id, recipe_images(role, images(storage_path))), recipe_tags(tags(name))',
+        'is_favorite, made_it, from_kitchen_of, saved_at, recipes(id, title, total_minutes, servings, visibility, owner_id, recipe_images(role, images(storage_path))), recipe_tags(tags(name))',
       )
       .eq('user_id', user.id)
       .order('saved_at', { ascending: false })
@@ -86,6 +89,7 @@ export function useMyRecipes() {
           title: row.recipes!.title,
           totalMinutes: row.recipes!.total_minutes,
           favorite: row.is_favorite,
+          madeIt: row.made_it,
           servings: row.recipes!.servings,
           fromKitchenOf: row.from_kitchen_of,
           visibility: row.recipes!.visibility,

@@ -24,7 +24,8 @@ const mainNav: NavItem[] = [
 function isActive(pathname: string, href: Href) {
   const path = typeof href === 'string' ? href : href.pathname;
   if (path === '/friends' && pathname.startsWith('/user/')) return true; // someone's profile
-  return path === '/' ? pathname === '/' : pathname.startsWith(path);
+  if (path === '/') return pathname === '/' || pathname.startsWith('/recipes') || pathname.startsWith('/filters');
+  return pathname.startsWith(path);
 }
 
 /**
@@ -99,23 +100,32 @@ function Sidebar() {
 
       <View style={styles.navList}>
         <Text style={styles.sectionLabel}>Recipe books</Text>
-        {books.length === 0 && <Text style={[styles.navSubText, styles.emptyBooks]}>No books with recipes yet</Text>}
-        {books.map((book) => {
-          const href = `/book/${book.id}` as Href;
-          const on = isActive(pathname, href);
+        {books.length === 0 && <Text style={[styles.navSubText, styles.emptyBooks]}>No recipe books yet</Text>}
+        {(['collection', 'smart'] as const).map((kind) => {
+          const group = books.filter((b) => b.kind === kind);
+          if (group.length === 0) return null;
           return (
-            <HoverLink key={book.id} href={href}
-                style={({ hovered }) => [
-                  styles.navItem,
-                  styles.navItemSub,
-                  hovered && !on && { backgroundColor: colors.hover },
-                  on && styles.navItemOn,
-                ]}
-              >
-                <Text style={[styles.navSubText, on && styles.navTextOn]} numberOfLines={1}>
-                  {book.name}
-                </Text>
-              </HoverLink>
+            <View key={kind}>
+              <Text style={styles.groupLabel}>{kind === 'collection' ? 'Collections' : 'Smart books'}</Text>
+              {group.map((book) => {
+                const href = `/book/${book.id}` as Href;
+                const on = isActive(pathname, href);
+                return (
+                  <HoverLink key={book.id} href={href}
+                      style={({ hovered }) => [
+                        styles.navItem,
+                        styles.navItemSub,
+                        hovered && !on && { backgroundColor: colors.hover },
+                        on && styles.navItemOn,
+                      ]}
+                    >
+                      <Text style={[styles.navSubText, on && styles.navTextOn]} numberOfLines={1}>
+                        {book.name}
+                      </Text>
+                    </HoverLink>
+                );
+              })}
+            </View>
           );
         })}
         <HoverLink href="/new-book"
@@ -218,6 +228,14 @@ const styles = StyleSheet.create({
   navTextOn: { fontFamily: fonts.semibold, color: colors.primaryDark },
   emptyBooks: { paddingHorizontal: 12, paddingVertical: 6, color: colors.textMuted },
   navSubText: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSoft },
+  groupLabel: {
+    paddingHorizontal: 12,
+    paddingTop: 6,
+    paddingBottom: 2,
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
   sectionLabel: {
     paddingHorizontal: 12,
     paddingBottom: 4,

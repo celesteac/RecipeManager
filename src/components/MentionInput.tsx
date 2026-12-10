@@ -16,11 +16,14 @@ export function MentionInput({
   onChange,
   placeholder,
   labelledBy,
+  label,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   labelledBy?: string;
+  /** Accessible name, when there's no visible label to point at. */
+  label?: string;
 }) {
   const { friends } = useFriendList();
   const inputRef = useRef<TextInputInstance>(null);
@@ -100,6 +103,7 @@ export function MentionInput({
         <TextInput
           ref={inputRef}
           aria-labelledby={labelledBy}
+          aria-label={label}
           value={value}
           multiline={tint}
           submitBehavior="blurAndSubmit"

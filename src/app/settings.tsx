@@ -11,9 +11,15 @@ import { useMyProfile } from '@/lib/profile';
 import type { Visibility } from '@/lib/recipes';
 import { colors, fonts } from '@/theme';
 
+const BOOK_VISIBILITY_HINT: Record<Visibility, string> = {
+  private: 'Only you can see new books.',
+  friends: 'Your friends can see new books on your profile.',
+  public: 'Anyone can see new books on your profile.',
+};
+
 export default function SettingsScreen() {
   const { user, signOut } = useAuth();
-  const { profile, saveUsername, saveDefaultVisibility } = useMyProfile();
+  const { profile, saveUsername, saveDefaultVisibility, saveDefaultBookVisibility } = useMyProfile();
   const displayName = profile?.displayName ?? (user?.user_metadata?.display_name as string | undefined);
   const [username, setUsername] = useState<string | null>(null); // null = not editing
   const usernameStatus = useUsernameStatus(username ?? '', profile?.username);
@@ -43,6 +49,18 @@ export default function SettingsScreen() {
     setSharingMessage(err ? `Couldn’t save: ${err}` : 'Saved');
   };
 
+  const [pendingBooks, setPendingBooks] = useState<Visibility | null>(null);
+  const [bookSharingMessage, setBookSharingMessage] = useState<string | null>(null);
+  const bookSharing = pendingBooks ?? profile?.defaultBookVisibility ?? 'private';
+
+  const changeBookSharing = async (v: Visibility) => {
+    setPendingBooks(v);
+    setBookSharingMessage(null);
+    const err = await saveDefaultBookVisibility(v);
+    setPendingBooks(null);
+    setBookSharingMessage(err ? `Couldn’t save: ${err}` : 'Saved');
+  };
+
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <View style={styles.body}>
@@ -70,6 +88,27 @@ export default function SettingsScreen() {
             <Text style={styles.email}>
               {VISIBILITY_HINT[sharing]}
               {sharingMessage ? `  ${sharingMessage}` : ''}
+            </Text>
+          </View>
+
+          <Text style={[styles.name, { marginTop: 18 }]}>Default sharing for new recipe books</Text>
+          <Text style={styles.email}>
+            Who can see a new book on your profile. They only see the recipes in it that they could already open.
+          </Text>
+          <View style={{ marginTop: 10, gap: 8, alignItems: 'flex-start' }}>
+            <Segmented<Visibility>
+              options={[
+                ['private', 'Private'],
+                ['friends', 'Friends'],
+                ['public', 'Public'],
+              ]}
+              value={bookSharing}
+              onChange={changeBookSharing}
+              label="Default sharing for new recipe books"
+            />
+            <Text style={styles.email}>
+              {BOOK_VISIBILITY_HINT[bookSharing]}
+              {bookSharingMessage ? `  ${bookSharingMessage}` : ''}
             </Text>
           </View>
         </View>

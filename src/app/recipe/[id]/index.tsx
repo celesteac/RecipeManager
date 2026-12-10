@@ -2,6 +2,7 @@ import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CollectionsRow } from '@/components/CollectionPicker';
 import { Icon } from '@/components/Icon';
 import { MentionText, UserChip } from '@/components/UserChip';
 import { Breadcrumb, Button, Page, Section, canPrint, printPage, shareLink, useIsWide } from '@/components/ui';
@@ -24,9 +25,10 @@ export default function RecipeScreen() {
   const [deleting, setDeleting] = useState(false);
 
   const library = useLibrary();
-  const book = bookId === 'all' ? { id: 'all', name: 'All recipes' } : bookId ? library.findBook(bookId) : undefined;
+  const book = bookId && bookId !== 'all' ? library.findBook(bookId) : undefined;
   const crumbs: { label: string; href?: Href }[] = [{ label: 'Recipes', href: '/' }];
-  if (book) crumbs.push({ label: book.name, href: `/book/${book.id}` as Href });
+  if (bookId === 'all') crumbs.push({ label: 'All recipes', href: '/recipes' });
+  else if (book) crumbs.push({ label: book.name, href: `/book/${book.id}` as Href });
 
   if (loading) {
     return (
@@ -88,7 +90,7 @@ export default function RecipeScreen() {
     try {
       await deleteRecipe(recipe.id);
       await library.reload();
-      router.replace((book ? `/book/${book.id}` : '/') as Href);
+      router.replace((book ? `/book/${book.id}` : bookId === 'all' ? '/recipes' : '/') as Href);
     } catch (e) {
       setToast(`Couldn’t delete it: ${(e as Error).message}`);
       setDeleting(false);
@@ -248,6 +250,7 @@ export default function RecipeScreen() {
             </Text>
           ) : null}
           {recipe.description ? <Text style={[styles.body, { marginTop: 4 }]}>{recipe.description}</Text> : null}
+          {isOwner && recipe.mine && <CollectionsRow recipeId={recipe.id} />}
         </View>
         <View style={styles.actions}>
           {recipe.mine && (
@@ -255,7 +258,10 @@ export default function RecipeScreen() {
               label={recipe.mine.madeIt ? 'Made it' : 'I made it'}
               icon={recipe.mine.madeIt ? 'circleCheck' : 'circle'}
               selected={recipe.mine.madeIt}
-              onPress={toggleMadeIt}
+              onPress={async () => {
+                await toggleMadeIt();
+                library.reload(); // smart books can filter on "made it"
+              }}
             />
           )}
           {recipe.mine && (
@@ -318,8 +324,8 @@ const styles = StyleSheet.create({
   toast: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
   byline: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 
-  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
-  titleBlock: { gap: 6, flexShrink: 1, flexGrow: 1, flexBasis: 420, minWidth: 0 },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, zIndex: 20 },
+  titleBlock: { gap: 6, flexShrink: 1, flexGrow: 1, flexBasis: 420, minWidth: 0, zIndex: 2 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   small: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
   kitchen: { fontFamily: fonts.regular, fontSize: 16, color: colors.textSoft, marginTop: 4 },

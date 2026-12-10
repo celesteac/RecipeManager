@@ -216,7 +216,7 @@ export async function pickCoverPhoto(): Promise<CoverDraft | null> {
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 
 /** Upload a picked photo: the file to Storage, then its images row. Returns the image id. */
-async function uploadLocalCover(asset: ImagePicker.ImagePickerAsset, userId: string): Promise<string> {
+export async function uploadPhoto(asset: ImagePicker.ImagePickerAsset, userId: string): Promise<string> {
   const blob: Blob = asset.file ?? (await (await fetch(asset.uri)).blob());
   const type = asset.mimeType ?? blob.type ?? 'image/jpeg';
   const ext = EXT[type];
@@ -337,7 +337,7 @@ export async function saveDraft(d: RecipeDraft, userId: string): Promise<string>
   if (d.coverChanged || !d.id) {
     if (!d.cover) coverImageId = null;
     else if (d.cover.kind === 'stored') coverImageId = d.cover.imageId;
-    else if (d.cover.kind === 'local') coverImageId = await uploadLocalCover(d.cover.asset, userId);
+    else if (d.cover.kind === 'local') coverImageId = await uploadPhoto(d.cover.asset, userId);
     else coverImageId = await copyRemoteCover(d.cover.url);
   }
 

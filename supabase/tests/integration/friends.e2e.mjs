@@ -160,7 +160,7 @@ try {
 
   // --- Settings: default sharing ---------------------------------------
   await page.goto(`${app}/settings`);
-  await page.getByRole('radio', { name: 'Public' }).click();
+  await page.getByRole('radiogroup', { name: 'Default sharing for new recipes' }).getByRole('radio', { name: 'Public' }).click();
   await page.getByText(/Saved/).waitFor();
   const { data: me } = await admin.from('profiles').select('default_visibility').eq('id', tess.id).single();
   check('Settings saves default sharing', me?.default_visibility === 'public', JSON.stringify(me));
