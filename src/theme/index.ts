@@ -13,7 +13,14 @@ export const colors = {
   primary: '#4F6142', // dark sage (logo)
   primaryDark: '#3F4E35',
   primaryTint: '#E3EAD9',
-  sage: '#8FA67E', // sage (logo),
+  primaryTintHover: '#D5DFC8',
+  sage: '#8FA67E', // sage (logo): recipe card bottoms
+  onPrimaryMuted: '#DDE5D4', // secondary text on dark sage
+  heart: '#B3261E', // favorite hearts
+  danger: '#B3261E', // delete buttons (white text 6.5:1)
+  dangerDark: '#8C1D17',
+  dangerTint: '#FBE7E4', // light red buttons (red text 5.9:1)
+  dangerTintHover: '#F6D5D0',
   hover: '#EFE8D6',
   placeholder: '#EAE2CD',
   tagBg: '#F3E6C6',

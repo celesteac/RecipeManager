@@ -9,11 +9,30 @@ export type IconName =
   | 'settings'
   | 'plus'
   | 'search'
-  | 'filters';
+  | 'filters'
+  | 'heart'
+  | 'check'
+  | 'circle'
+  | 'circleCheck'
+  | 'send'
+  | 'share'
+  | 'printer'
+  | 'copy'
+  | 'grid'
+  | 'table'
+  | 'link'
+  | 'camera'
+  | 'file'
+  | 'close'
+  | 'edit'
+  | 'trash'
+  | 'up'
+  | 'down'
+  | 'grip';
 
-type Props = { name: IconName; size?: number; color?: string };
+type Props = { name: IconName; size?: number; color?: string; filled?: boolean };
 
-export function Icon({ name, size = 20, color = 'currentColor' }: Props) {
+export function Icon({ name, size = 20, color = 'currentColor', filled }: Props) {
   const stroke = {
     stroke: color,
     strokeWidth: 2,
@@ -28,6 +47,13 @@ export function Icon({ name, size = 20, color = 'currentColor' }: Props) {
           <Path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" {...stroke} />
           <Path d="M5 17a3 3 0 0 1 3-3h11" {...stroke} />
         </>
+      )}
+      {name === 'heart' && (
+        <Path
+          d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"
+          {...stroke}
+          fill={filled ? color : 'none'}
+        />
       )}
       {name === 'chat' && <Path d="M4 5h16v11H9l-5 4z" {...stroke} />}
       {name === 'friends' && (
@@ -59,7 +85,59 @@ export function Icon({ name, size = 20, color = 'currentColor' }: Props) {
           <Path d="M20 20l-4-4" {...stroke} />
         </>
       )}
+      {name === 'check' && <Path d="M5 12l5 5L20 7" {...stroke} />}
+      {name === 'circle' && <Circle cx="12" cy="12" r="9" {...stroke} />}
+      {name === 'circleCheck' && (
+        <>
+          <Circle cx="12" cy="12" r="9" {...stroke} fill={color} />
+          <Path d="M8 12.5l2.7 2.7L16.2 9.5" {...stroke} stroke="#FFFDF7" strokeWidth={2.2} />
+        </>
+      )}
+      {name === 'send' && <Path d="M4 12l16-8-6 16-3-7z" {...stroke} />}
+      {name === 'share' && (
+        <>
+          <Path d="M12 3v12M7 8l5-5 5 5" {...stroke} />
+          <Path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" {...stroke} />
+        </>
+      )}
+      {name === 'printer' && (
+        <>
+          <Path d="M7 9V3h10v6" {...stroke} />
+          <Path d="M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" {...stroke} />
+          <Path d="M7 14h10v7H7z" {...stroke} />
+        </>
+      )}
+      {name === 'copy' && (
+        <>
+          <Path d="M9 9h11v11H9z" {...stroke} />
+          <Path d="M5 15H4V4h11v1" {...stroke} />
+        </>
+      )}
+      {name === 'grid' && <Path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" {...stroke} />}
+      {name === 'table' && <Path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" {...stroke} />}
       {name === 'filters' && <Path d="M4 6h16M7 12h10M10 18h4" {...stroke} />}
+      {name === 'link' && (
+        <>
+          <Path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1" {...stroke} />
+          <Path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" {...stroke} />
+        </>
+      )}
+      {name === 'camera' && (
+        <>
+          <Path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" {...stroke} />
+          <Circle cx="12" cy="13" r="3.5" {...stroke} />
+        </>
+      )}
+      {name === 'file' && <Path d="M6 3h9l4 4v14H6z" {...stroke} />}
+      {name === 'close' && <Path d="M6 6l12 12M18 6L6 18" {...stroke} />}
+      {name === 'edit' && <Path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" {...stroke} />}
+      {name === 'trash' && <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" {...stroke} />}
+      {name === 'up' && <Path d="M6 15l6-6 6 6" {...stroke} />}
+      {name === 'down' && <Path d="M6 9l6 6 6-6" {...stroke} />}
+      {name === 'grip' &&
+        [6, 12, 18].flatMap((cy) =>
+          [9, 15].map((cx) => <Circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" fill={color} />),
+        )}
     </Svg>
   );
 }

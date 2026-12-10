@@ -3,17 +3,20 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { recipeBooks } from '@/data/sampleData';
+import { useAuth } from '@/lib/auth';
+import { useLibrary } from '@/lib/library';
+import { useMyProfile } from '@/lib/profile';
 import { colors, fonts, WIDE_BREAKPOINT } from '@/theme';
 import { HoverLink } from './HoverLink';
 import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
 
-type NavItem = { label: string; href: Href; icon: IconName };
+/** `soon`: not built yet. Shown grayed out with a "Soon" tag, and can't be opened. */
+type NavItem = { label: string; href: Href; icon: IconName; soon?: boolean };
 
 const mainNav: NavItem[] = [
   { label: 'Recipes', href: '/', icon: 'book' },
-  { label: 'AI chat', href: '/chat', icon: 'chat' },
+  { label: 'AI chat', href: '/chat', icon: 'chat', soon: true },
   { label: 'Friends', href: '/friends', icon: 'friends' },
   { label: 'Profile', href: '/profile', icon: 'profile' },
   { label: 'Settings', href: '/settings', icon: 'settings' },
@@ -21,7 +24,9 @@ const mainNav: NavItem[] = [
 
 function isActive(pathname: string, href: Href) {
   const path = typeof href === 'string' ? href : href.pathname;
-  return path === '/' ? pathname === '/' : pathname.startsWith(path);
+  if (path === '/friends' && pathname.startsWith('/user/')) return true; // someone's profile
+  if (path === '/') return pathname === '/' || pathname.startsWith('/recipes') || pathname.startsWith('/filters');
+  return pathname.startsWith(path);
 }
 
 /**
@@ -41,13 +46,33 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Small circle with your first initial; opens your profile. */
+function ProfileCircle() {
+  const { user } = useAuth();
+  const { profile } = useMyProfile();
+  const name = profile?.displayName || (user?.user_metadata?.display_name as string | undefined) || user?.email || '?';
+  return (
+    <HoverLink
+      href="/profile"
+      aria-label={`Your profile (${name})`}
+      style={({ hovered }) => [styles.profileCircle, hovered && { backgroundColor: colors.primaryDark }]}
+    >
+      <Text style={styles.profileCircleText}>{name[0]?.toUpperCase()}</Text>
+    </HoverLink>
+  );
+}
+
 function Sidebar() {
   const pathname = usePathname();
+  const { books } = useLibrary();
   return (
     <View style={styles.sidebar}>
-      <HoverLink href="/" style={() => styles.brand}>
-          <Logo width={184} />
+      <View style={styles.topRow}>
+        <HoverLink href="/" style={() => styles.brand}>
+          <Logo width={150} />
         </HoverLink>
+        <ProfileCircle />
+      </View>
 
       <HoverLink href="/add-recipe"
           style={({ hovered }) => [styles.addButton, hovered && { backgroundColor: colors.primaryDark }]}
@@ -59,6 +84,15 @@ function Sidebar() {
       <View accessibilityRole="navigation" aria-label="Main" style={styles.navList}>
         {mainNav.map((item) => {
           const on = isActive(pathname, item.href);
+          if (item.soon) {
+            return (
+              <View key={item.label} aria-disabled aria-label={`${item.label}, coming soon`} style={[styles.navItem, styles.soon]}>
+                <Icon name={item.icon} color={colors.textMuted} />
+                <Text style={[styles.navText, { color: colors.textMuted }]}>{item.label}</Text>
+                <SoonTag />
+              </View>
+            );
+          }
           return (
             <HoverLink key={item.label} href={item.href}
                 style={({ hovered }) => [
@@ -76,22 +110,32 @@ function Sidebar() {
 
       <View style={styles.navList}>
         <Text style={styles.sectionLabel}>Recipe books</Text>
-        {recipeBooks.slice(0, 4).map((book) => {
-          const href = `/book/${book.id}` as Href;
-          const on = isActive(pathname, href);
+        {books.length === 0 && <Text style={[styles.navSubText, styles.emptyBooks]}>No recipe books yet</Text>}
+        {(['collection', 'smart'] as const).map((kind) => {
+          const group = books.filter((b) => b.kind === kind);
+          if (group.length === 0) return null;
           return (
-            <HoverLink key={book.id} href={href}
-                style={({ hovered }) => [
-                  styles.navItem,
-                  styles.navItemSub,
-                  hovered && !on && { backgroundColor: colors.hover },
-                  on && styles.navItemOn,
-                ]}
-              >
-                <Text style={[styles.navSubText, on && styles.navTextOn]} numberOfLines={1}>
-                  {book.name}
-                </Text>
-              </HoverLink>
+            <View key={kind}>
+              <Text style={styles.groupLabel}>{kind === 'collection' ? 'Collections' : 'Smart books'}</Text>
+              {group.map((book) => {
+                const href = `/book/${book.id}` as Href;
+                const on = isActive(pathname, href);
+                return (
+                  <HoverLink key={book.id} href={href}
+                      style={({ hovered }) => [
+                        styles.navItem,
+                        styles.navItemSub,
+                        hovered && !on && { backgroundColor: colors.hover },
+                        on && styles.navItemOn,
+                      ]}
+                    >
+                      <Text style={[styles.navSubText, on && styles.navTextOn]} numberOfLines={1}>
+                        {book.name}
+                      </Text>
+                    </HoverLink>
+                );
+              })}
+            </View>
           );
         })}
         <HoverLink href="/new-book"
@@ -106,6 +150,15 @@ function Sidebar() {
             </Text>
           </HoverLink>
       </View>
+    </View>
+  );
+}
+
+/** Small gray pill marking something that isn't built yet. */
+function SoonTag() {
+  return (
+    <View style={styles.soonTag}>
+      <Text style={styles.soonTagText}>Soon</Text>
     </View>
   );
 }
@@ -131,6 +184,14 @@ function BottomTabs() {
                   <Icon name="plus" size={22} color={colors.surface} />
                 </View>
               </HoverLink>
+          );
+        }
+        if (tab.soon) {
+          return (
+            <View key={tab.label} aria-disabled aria-label={`${tab.label}, coming soon`} style={[styles.tab, styles.soon]}>
+              <Icon name={tab.icon} size={22} color={colors.textMuted} />
+              <Text style={[styles.tabText, { color: colors.textMuted }]}>Soon</Text>
+            </View>
           );
         }
         return (
@@ -159,6 +220,16 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  profileCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileCircleText: { fontFamily: fonts.bold, fontSize: 16, color: colors.bg },
   addButton: {
     height: 44,
     borderRadius: 10,
@@ -182,7 +253,16 @@ const styles = StyleSheet.create({
   navItemOn: { backgroundColor: colors.primaryTint },
   navText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
   navTextOn: { fontFamily: fonts.semibold, color: colors.primaryDark },
+  emptyBooks: { paddingHorizontal: 12, paddingVertical: 6, color: colors.textMuted },
   navSubText: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSoft },
+  groupLabel: {
+    paddingHorizontal: 12,
+    paddingTop: 6,
+    paddingBottom: 2,
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
   sectionLabel: {
     paddingHorizontal: 12,
     paddingBottom: 4,
@@ -205,6 +285,11 @@ const styles = StyleSheet.create({
   },
   tab: { minWidth: 56, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3 },
   tabText: { fontFamily: fonts.semibold, fontSize: 11 },
+
+  // Not built yet: grayed out, and nothing happens on click.
+  soon: { opacity: 0.5 },
+  soonTag: { marginLeft: 'auto', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 9, backgroundColor: colors.placeholder },
+  soonTagText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.textSoft },
   addTab: {
     width: 40,
     height: 40,
