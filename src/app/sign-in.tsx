@@ -22,7 +22,7 @@ type Mode = 'signIn' | 'signUp';
 
 /** Sign in / create account. Shown instead of the app whenever no one is signed in. */
 export default function SignInScreen() {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, resendConfirmation, linkError, clearLinkError } = useAuth();
   const [mode, setMode] = useState<Mode>('signIn');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
@@ -30,8 +30,11 @@ export default function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(linkError);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Offer "Resend confirmation email" under the message (after sign-up, or an unconfirmed sign-in). */
+  const [canResend, setCanResend] = useState(!!linkError);
+  const [resending, setResending] = useState(false);
 
   const signingUp = mode === 'signUp';
 
@@ -39,11 +42,30 @@ export default function SignInScreen() {
     setMode(next);
     setError(null);
     setNotice(null);
+    setCanResend(false);
+    clearLinkError();
+  }
+
+  async function resend() {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) return setError('Enter your email above, then send the link again.');
+    setResending(true);
+    const res = await resendConfirmation(trimmedEmail);
+    setResending(false);
+    if (res.error) {
+      setError(res.error);
+      setNotice(null);
+    } else {
+      setError(null);
+      setNotice(`We sent a new confirmation link to ${trimmedEmail}. It can take a minute to arrive, so check spam too.`);
+    }
   }
 
   async function submit() {
     setError(null);
     setNotice(null);
+    setCanResend(false);
+    clearLinkError();
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) return setError('Enter your email and password.');
     if (signingUp && password.length < 6) return setError('Use a password of at least 6 characters.');
@@ -61,13 +83,15 @@ export default function SignInScreen() {
       const res = await signUp(trimmedEmail, password, name.trim() || username, username);
       if (res.error) setError(res.error);
       else if (res.needsConfirmation) {
-        setNotice(`We sent a confirmation link to ${trimmedEmail}. Open it, then sign in here.`);
+        setNotice(`We sent a confirmation link to ${trimmedEmail}. Open it to finish signing up. It can take a minute to arrive, so check spam too.`);
+        setCanResend(true);
         setMode('signIn');
         setPassword('');
       }
     } else {
       const res = await signIn(trimmedEmail, password);
       if (res.error) setError(res.error);
+      if (res.unconfirmed) setCanResend(true);
     }
     // On success the auth listener swaps this screen for the app.
     setBusy(false);
@@ -149,6 +173,14 @@ export default function SignInScreen() {
               <Text style={styles.error} role="alert">
                 {error}
               </Text>
+            )}
+
+            {canResend && !signingUp && (
+              <Pressable onPress={resend} disabled={resending} style={styles.resend}>
+                <Text style={styles.switchLink}>
+                  {resending ? 'Sending…' : 'Resend confirmation email'}
+                </Text>
+              </Pressable>
             )}
 
             <HoverButton
@@ -233,6 +265,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   buttonText: { color: colors.surface, fontFamily: fonts.semibold, fontSize: 15 },
+  resend: { alignSelf: 'flex-start', marginTop: -4 },
   switchRow: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginTop: 2 },
   switchText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
   switchLink: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
