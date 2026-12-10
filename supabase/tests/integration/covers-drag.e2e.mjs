@@ -68,7 +68,7 @@ async function photo(hue) {
   return Buffer.from(b64, 'base64');
 }
 
-async function recipe(title, minutes, hue, ingredients) {
+async function recipe(title, minutes, hue, ingredients, visibility = 'private') {
   let cover_image_id;
   if (hue != null) {
     const path = `${uid}/${crypto.randomUUID()}.png`;
@@ -79,7 +79,7 @@ async function recipe(title, minutes, hue, ingredients) {
     if (ins.error) throw ins.error;
   }
   const { data, error } = await client.rpc('save_recipe', {
-    recipe: { title, total_minutes: minutes, ...(cover_image_id ? { cover_image_id } : {}) },
+    recipe: { title, total_minutes: minutes, visibility, ...(cover_image_id ? { cover_image_id } : {}) },
     ingredients: ingredients ?? [{ name: 'salt' }],
   });
   if (error) throw error;
@@ -90,7 +90,7 @@ try {
   await page.goto(`${app}/sign-in`);
   await page.evaluate((s) => localStorage.setItem('sb-127-auth-token', JSON.stringify(s)), signUp.session);
 
-  await recipe('Tomato Basil Pasta', 25, 2);
+  await recipe('Tomato Basil Pasta', 25, 2, undefined, 'public');
   await recipe('Lemon Herb Chicken', 45, 48);
   await recipe('Plain Rice', 20, null);
   const stewId = await recipe('Garden Stew', 60, 95, [
@@ -188,6 +188,23 @@ try {
   check('touch drag on a phone moves the row', first === 'parsley' && third === 'potatoes', `${first} / ${third}`);
   if (shots) await p2.screenshot({ path: join(shots, '6-phone-edit.png') });
   await phone.close();
+
+  // --- Someone else's profile shows the public recipe's cover -------------
+  const other = createClient(status.API_URL, status.ANON_KEY, { auth: { persistSession: false } });
+  const { data: su2, error: e2 } = await other.auth.signUp({ email: `viewer-${Date.now()}@test.local`, password: 'test-password-123', options: { data: { display_name: 'Vic' } } });
+  if (e2) throw e2;
+  const viewer = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  viewer.on('pageerror', (e) => errors.push(e.message));
+  await viewer.goto(`${app}/sign-in`);
+  await viewer.evaluate((s) => localStorage.setItem('sb-127-auth-token', JSON.stringify(s)), su2.session);
+  await viewer.goto(`${app}/user/${uid}`);
+  await viewer.getByText('Tomato Basil Pasta').first().waitFor();
+  await viewer
+    .waitForFunction(() => [...document.images].some((i) => i.alt === 'Photo of Tomato Basil Pasta' && i.complete && i.naturalWidth > 0), null, { timeout: 10000 })
+    .catch(() => {});
+  const profileAlts = await viewer.$$eval('img', (imgs) => imgs.filter((i) => i.complete && i.naturalWidth > 0).map((i) => i.alt));
+  check("another person's profile card shows the cover", profileAlts.includes('Photo of Tomato Basil Pasta'), profileAlts);
+  if (shots) await viewer.screenshot({ path: join(shots, '7-other-profile.png') });
 
   check('no page errors', errors.length === 0, errors.join(' | '));
 } catch (e) {

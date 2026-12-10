@@ -1,6 +1,6 @@
 import { Redirect, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { HoverLink } from '@/components/HoverLink';
 import { Icon } from '@/components/Icon';
@@ -197,7 +197,16 @@ function ProfileRecipeCard({
     <View style={styles.card} testID="recipe-card">
       <HoverLink href={`/recipe/${recipe.id}` as Href} style={({ hovered }) => [hovered && { opacity: 0.9 }]}>
         <View style={styles.photo}>
-          <Text style={styles.photoText}>Photo</Text>
+          {recipe.coverUrl ? (
+            <Image
+              source={{ uri: recipe.coverUrl }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+              accessibilityLabel={`Photo of ${recipe.title}`}
+            />
+          ) : (
+            <Text style={styles.photoText}>Photo</Text>
+          )}
         </View>
         <View style={styles.cardBody}>
           <Text style={styles.cardTitle} numberOfLines={2}>
@@ -284,7 +293,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
   },
-  photo: { height: 130, backgroundColor: colors.placeholder, alignItems: 'center', justifyContent: 'center' },
+  photo: { height: 130, overflow: 'hidden', backgroundColor: colors.placeholder, alignItems: 'center', justifyContent: 'center' },
   photoText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSoft },
   cardBody: { paddingTop: 10, paddingHorizontal: 12, gap: 6 },
   cardTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
