@@ -72,8 +72,17 @@ Skip the "Supabase" integration in the Vercel marketplace: it creates
 
 Supabase > Authentication > URL Configuration:
 
-- Site URL: your Vercel production URL
-- Redirect URLs: add `http://localhost:8081/**` and `https://*.vercel.app/**`
+- Site URL: `https://happyrecipes.click` (the production domain)
+- Redirect URLs: add `https://happyrecipes.click/**`, `http://localhost:8081/**`
+  and `https://*.vercel.app/**`
+
+Sign-up confirmation emails link back to whichever of these the person signed
+up on. A URL missing from the list falls back to the Site URL.
+
+Supabase's built-in email sender only delivers to your Supabase team members'
+addresses and only a few emails an hour. For anyone else to sign up while
+**Confirm email** is on, set up custom SMTP (Authentication > Emails > SMTP
+Settings), for example with Resend's free tier.
 
 ## Where server-side code goes
 
