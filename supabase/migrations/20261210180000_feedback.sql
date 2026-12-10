@@ -22,6 +22,10 @@ create index if not exists feedback_user_id_idx on public.feedback (user_id);
 
 alter table public.feedback enable row level security;
 
+-- New tables don't get the blanket grants from the initial schema.
+grant select, insert on public.feedback to authenticated;
+grant all on public.feedback to service_role;
+
 create policy "feedback: insert own" on public.feedback
   for insert to authenticated
   with check (user_id = (select auth.uid())
