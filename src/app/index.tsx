@@ -118,37 +118,39 @@ export default function HomeScreen() {
 
           <View style={styles.divider} />
 
-          {/* Preview only: Notes aren't built yet, so nothing here is clickable. */}
-          <View style={styles.headerRow} aria-disabled>
-            <View style={styles.inline}>
-              <Text role="heading" aria-level={1} style={[styles.h1, styles.notesH1, phone && { fontSize: 30 }]}>
-                Notes
-              </Text>
-              <View style={styles.soonBadge}>
-                <Text style={styles.soonText}>Coming soon</Text>
-              </View>
-            </View>
-            <Text style={styles.notesLinks}>+ New note    See all</Text>
-          </View>
-          <Grid minItemWidth={phone ? 150 : 180} gap={16} maxRows={1}>
-            {NOTE_PREVIEWS.map((n) => (
-              <View key={n.title} style={styles.note}>
-                <View style={styles.noteHead}>
-                  <Text style={styles.noteTitle} numberOfLines={1}>
-                    {n.title}
-                  </Text>
-                  {n.pinned && (
-                    <View style={styles.pinned}>
-                      <Text style={styles.pinnedText}>Pinned</Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={styles.noteBody} numberOfLines={5}>
-                  {n.body}
+          {/* Preview only: Notes aren't built yet, so nothing here is clickable, and it's grayed out. */}
+          <View style={styles.notesSoon} aria-disabled aria-label="Notes, coming soon">
+            <View style={styles.headerRow}>
+              <View style={styles.inline}>
+                <Text role="heading" aria-level={1} style={[styles.h1, styles.notesH1, phone && { fontSize: 30 }]}>
+                  Notes
                 </Text>
+                <View style={styles.soonBadge}>
+                  <Text style={styles.soonText}>Coming soon</Text>
+                </View>
               </View>
-            ))}
-          </Grid>
+              <Text style={styles.notesLinks}>+ New note    See all</Text>
+            </View>
+            <Grid minItemWidth={phone ? 150 : 180} gap={16} maxRows={1}>
+              {NOTE_PREVIEWS.map((n) => (
+                <View key={n.title} style={styles.note}>
+                  <View style={styles.noteHead}>
+                    <Text style={styles.noteTitle} numberOfLines={1}>
+                      {n.title}
+                    </Text>
+                    {n.pinned && (
+                      <View style={styles.pinned}>
+                        <Text style={styles.pinnedText}>Pinned</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.noteBody} numberOfLines={5}>
+                    {n.body}
+                  </Text>
+                </View>
+              ))}
+            </Grid>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -233,6 +235,7 @@ const styles = StyleSheet.create({
   },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 12 },
 
+  notesSoon: { opacity: 0.55, gap: 16 },
   notesH1: { color: colors.textSoft },
   soonBadge: { height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: colors.placeholder, justifyContent: 'center' },
   soonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSoft },
