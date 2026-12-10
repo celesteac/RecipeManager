@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from './auth';
+import { signedImageUrls } from './images';
 import { supabase } from './supabase';
 
 /**
@@ -136,6 +137,8 @@ export type ProfileRecipe = {
   totalMinutes: number | null;
   visibility: 'public' | 'friends' | 'private';
   coverPath: string | null;
+  /** Signed URL for the cover photo, if it has one. */
+  coverUrl: string | null;
   /** The owner's tags (read only). */
   tags: string[];
   bookIds: string[];
@@ -188,13 +191,16 @@ export function useUserProfile(userId: string | undefined) {
           }
         : null,
     );
+    const recipeRows = (r.data ?? []) as any[];
+    const coverUrls = await signedImageUrls(recipeRows.map((x) => x.cover_path).filter(Boolean));
     setRecipes(
-      ((r.data ?? []) as any[]).map((x) => ({
+      recipeRows.map((x) => ({
         id: x.id,
         title: x.title,
         totalMinutes: x.total_minutes,
         visibility: x.visibility,
         coverPath: x.cover_path,
+        coverUrl: (x.cover_path && coverUrls[x.cover_path]) ?? null,
         tags: x.tags ?? [],
         bookIds: x.book_ids ?? [],
       })),
