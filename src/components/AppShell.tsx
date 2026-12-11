@@ -22,6 +22,12 @@ const mainNav: NavItem[] = [
   { label: 'Settings', href: '/settings', icon: 'settings' },
 ];
 
+/** Pinned to the bottom of the sidebar. On phones these live on the Profile tab. */
+const footerNav: NavItem[] = [
+  { label: 'Send feedback', href: '/feedback', icon: 'megaphone' },
+  { label: 'Support the app', href: '/support', icon: 'heart' },
+];
+
 function isActive(pathname: string, href: Href) {
   const path = typeof href === 'string' ? href : href.pathname;
   if (path === '/friends' && pathname.startsWith('/user/')) return true; // someone's profile
@@ -150,6 +156,26 @@ function Sidebar() {
             </Text>
           </HoverLink>
       </View>
+
+      <View style={[styles.navList, styles.bottomNav]}>
+        {footerNav.map((item) => {
+          const on = isActive(pathname, item.href);
+          // Feedback remembers the page you were on, so a bug report says where it happened.
+          const href: Href = item.href === '/feedback' && !on ? { pathname: '/feedback', params: { from: pathname } } : item.href;
+          return (
+            <HoverLink key={item.label} href={href}
+                style={({ hovered }) => [
+                  styles.navItem,
+                  hovered && !on && { backgroundColor: colors.hover },
+                  on && styles.navItemOn,
+                ]}
+              >
+                <Icon name={item.icon} color={on ? colors.primaryDark : colors.text} />
+                <Text style={[styles.navText, on && styles.navTextOn]}>{item.label}</Text>
+              </HoverLink>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -241,6 +267,7 @@ const styles = StyleSheet.create({
   },
   addButtonText: { color: colors.surface, fontFamily: fonts.semibold, fontSize: 14 },
   navList: { gap: 2 },
+  bottomNav: { marginTop: 'auto', paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.border },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',

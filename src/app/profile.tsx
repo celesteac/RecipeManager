@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { Chip, Grid, LibraryBookCard, RecipeCard } from '@/components/RecipeCards';
-import { Button, Page } from '@/components/ui';
+import { Button, Page, useIsWide } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useMyProfile } from '@/lib/profile';
 import { useLibrary } from '@/lib/library';
@@ -13,6 +13,7 @@ export default function ProfileScreen() {
   const { user, signOut } = useAuth();
   const { width } = useWindowDimensions();
   const phone = width < 600;
+  const wide = useIsWide();
   const { profile, friendCount, loading, error, save } = useMyProfile();
   // Same books and counts as the home page and sidebar.
   const { recipes, books } = useLibrary();
@@ -115,6 +116,15 @@ export default function ProfileScreen() {
       </View>
       {error ? <Text style={styles.error}>Couldn’t load everything: {error}</Text> : null}
 
+      {/* Phones have no sidebar, so its Settings, feedback and support links live here. */}
+      {!wide && (
+        <View style={styles.moreRow}>
+          <Button label="Settings" icon="settings" small href="/settings" />
+          <Button label="Send feedback" icon="megaphone" small href={{ pathname: '/feedback', params: { from: '/profile' } }} />
+          <Button label="Support the app" icon="heart" small href="/support" />
+        </View>
+      )}
+
       <Text role="heading" aria-level={2} style={styles.h2}>
         Recipe books
       </Text>
@@ -188,6 +198,7 @@ function Field({
 }
 
 const styles = StyleSheet.create({
+  moreRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   h1: { fontFamily: fonts.headingBold, fontSize: 30, color: colors.text },
   h2: { fontFamily: fonts.headingSemibold, fontSize: 20, color: colors.text },
   muted: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },

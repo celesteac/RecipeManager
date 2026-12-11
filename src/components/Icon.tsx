@@ -28,7 +28,14 @@ export type IconName =
   | 'trash'
   | 'up'
   | 'down'
-  | 'grip';
+  | 'grip'
+  | 'megaphone'
+  | 'image'
+  | 'bug'
+  | 'sliders'
+  | 'bulb'
+  | 'external'
+  | 'back';
 
 type Props = { name: IconName; size?: number; color?: string; filled?: boolean };
 
@@ -134,6 +141,35 @@ export function Icon({ name, size = 20, color = 'currentColor', filled }: Props)
       {name === 'trash' && <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" {...stroke} />}
       {name === 'up' && <Path d="M6 15l6-6 6 6" {...stroke} />}
       {name === 'down' && <Path d="M6 9l6 6 6-6" {...stroke} />}
+      {name === 'megaphone' && (
+        <>
+          <Path d="M3 11l16-6v14L3 13z" {...stroke} />
+          <Path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" {...stroke} />
+        </>
+      )}
+      {name === 'image' && (
+        <>
+          <Path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" {...stroke} />
+          <Circle cx="9" cy="10" r="2" {...stroke} />
+          <Path d="M21 16l-5-5-9 9" {...stroke} />
+        </>
+      )}
+      {name === 'bug' && (
+        <Path d="M12 6a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0v-6a4 4 0 0 1 4-4zM12 20v-9M8 11H4M20 11h-4M8 16H5M19 16h-3M9 7L7 4M15 7l2-3" {...stroke} />
+      )}
+      {name === 'sliders' && (
+        <>
+          <Path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" {...stroke} />
+          <Circle cx="16" cy="6" r="2" {...stroke} />
+          <Circle cx="10" cy="12" r="2" {...stroke} />
+          <Circle cx="18" cy="18" r="2" {...stroke} />
+        </>
+      )}
+      {name === 'bulb' && (
+        <Path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z" {...stroke} />
+      )}
+      {name === 'external' && <Path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" {...stroke} />}
+      {name === 'back' && <Path d="M15 5l-7 7 7 7" {...stroke} />}
       {name === 'grip' &&
         [6, 12, 18].flatMap((cy) =>
           [9, 15].map((cx) => <Circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" fill={color} />),
