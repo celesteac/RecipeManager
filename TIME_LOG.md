@@ -2,9 +2,7 @@
 
 Goal: 30–40 hours total.
 
-**Total hours:** 28.5
-
- **Remaining hours:** 1.5
+**Total hours:** 30
 
 | Date  | Hours | Task / Description |
 |-------|-------|--------------------|
@@ -30,10 +28,8 @@ Goal: 30–40 hours total.
 | 12/09 | 4     | implementing, testing, and iterating on friends and sharing recipes and related features |
 | 12/09 | 3     | implementing and testing recipe books and filters and searching |
 | 12/09 | 0.5   | user testing with a peer |
-| / |    |  |
-| / |    |  |
-
-
+| 12/10 | 0.75  | user testing with a friend |
+| 12/10 | 0.75  | adding a feedback button, users confirm emails, and setting up admin account for feedback veiwing |
 
 
 ---

@@ -26,3 +26,31 @@
 - add recipe button on the landing page
 - the landing page looks sad when there is no data. Add a welcome dialogue or instructions or something
 - will there be latency when searching users if there are many users? Only show top 5 or 10 results
+
+
+
+# Eliza
+
+- the recipe page is well designed
+- better way to navigate to all recipes page
+- clicking all shoud take you to the all recipes page
+- the friend recipes page is weird make it clear what type of recipe they are looking at
+- she decided first to add a recip by hand (make it more obvious that you can import from a link)
+- move ingredient to the begnning of the line and qty unit to the end
+- use arrow keys to navigate 
+- maybe bullet point or a lil more space between lines of instructions of a recipes
+- the favorite button doesn't stick out
+- the delete recipe dialouge says sharing is deleted
+- the recipe books navigation on the side needs help
+- welcome page or explanation tutorial tags when logging on
+- loved the url recipe import
+- editing a recipe book doesn't allow changing the picture
+- recipe importing and especially adding tags is unintuitive
+- editing a smart book is hard to find the add filter
+- color scheme is not distracting
+- want to make this soon tag - maybe show up in recipe or searchable
+- export to pdf
+- cook time should accept a range of minutes
+
+### my thoughts
+- servings pre-fil should maybe not be 4
