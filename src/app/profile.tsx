@@ -5,6 +5,7 @@ import { Chip, Grid, LibraryBookCard, RecipeCard } from '@/components/RecipeCard
 import { Button, Page, useIsWide } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useMyProfile } from '@/lib/profile';
+import { useFeedbackInboxCount } from '@/lib/useAdmin';
 import { useLibrary } from '@/lib/library';
 import { colors, fonts } from '@/theme';
 
@@ -14,6 +15,7 @@ export default function ProfileScreen() {
   const { width } = useWindowDimensions();
   const phone = width < 600;
   const wide = useIsWide();
+  const inbox = useFeedbackInboxCount();
   const { profile, friendCount, loading, error, save } = useMyProfile();
   // Same books and counts as the home page and sidebar.
   const { recipes, books } = useLibrary();
@@ -122,6 +124,7 @@ export default function ProfileScreen() {
           <Button label="Settings" icon="settings" small href="/settings" />
           <Button label="Send feedback" icon="megaphone" small href={{ pathname: '/feedback', params: { from: '/profile' } }} />
           <Button label="Support the app" icon="heart" small href="/support" />
+          {inbox.admin && <Button label={`Feedback inbox${inbox.open ? ` (${inbox.open})` : ''}`} icon="inbox" small href="/feedback-inbox" />}
         </View>
       )}
 

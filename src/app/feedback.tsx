@@ -1,12 +1,12 @@
 import { useLocalSearchParams, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { HoverButton } from '@/components/HoverButton';
 import { Icon, type IconName } from '@/components/Icon';
 import { Button, Page, useIsWide } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { pageLabel, pickFeedbackPicture, submitFeedback, type FeedbackKind, type FeedbackPicture } from '@/lib/feedback';
+import { countMyFeedback, pageLabel, pickFeedbackPicture, submitFeedback, type FeedbackKind, type FeedbackPicture } from '@/lib/feedback';
 import { colors, fonts } from '@/theme';
 
 const KINDS: {
@@ -67,6 +67,10 @@ export default function FeedbackScreen() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const cur = KINDS.find((k) => k.id === kind)!;
+  const [sentCount, setSentCount] = useState(0);
+  useEffect(() => {
+    if (user) countMyFeedback(user.id).then(setSentCount);
+  }, [user, sent]);
 
   const choosePicture = async () => {
     setError(null);
@@ -96,13 +100,16 @@ export default function FeedbackScreen() {
 
   return (
     <Page maxWidth={760}>
-      <View style={{ gap: 4 }}>
-        <Text role="heading" aria-level={1} style={[styles.h1, !wide && { fontSize: 26 }]}>
-          Send feedback
-        </Text>
-        <Text style={styles.muted}>
-          Thanks for testing Happy Recipes! Tell us what broke, what felt off, or what you wish it did.
-        </Text>
+      <View style={styles.headerRow}>
+        <View style={{ gap: 4, flexShrink: 1, flexBasis: 420, flexGrow: 1 }}>
+          <Text role="heading" aria-level={1} style={[styles.h1, !wide && { fontSize: 26 }]}>
+            Send feedback
+          </Text>
+          <Text style={styles.muted}>
+            Thanks for testing Happy Recipes! Tell us what broke, what felt off, or what you wish it did.
+          </Text>
+        </View>
+        {sentCount > 0 && <Button label={`Feedback you’ve sent (${sentCount})`} icon="list" href="/my-feedback" />}
       </View>
 
       {sent ? (
@@ -232,6 +239,7 @@ function KindOption({ on, onPress, children }: { on: boolean; onPress: () => voi
 }
 
 const styles = StyleSheet.create({
+  headerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
   h1: { fontFamily: fonts.headingBold, fontSize: 30, color: colors.text },
   h2: { fontFamily: fonts.headingBold, fontSize: 22, color: colors.text },
   muted: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textMuted },
