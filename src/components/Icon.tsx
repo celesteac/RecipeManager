@@ -36,7 +36,8 @@ export type IconName =
   | 'bulb'
   | 'external'
   | 'back'
-  | 'inbox';
+  | 'inbox'
+  | 'list';
 
 type Props = { name: IconName; size?: number; color?: string; filled?: boolean };
 
@@ -171,6 +172,7 @@ export function Icon({ name, size = 20, color = 'currentColor', filled }: Props)
       )}
       {name === 'external' && <Path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" {...stroke} />}
       {name === 'inbox' && <Path d="M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5" {...stroke} />}
+      {name === 'list' && <Path d="M4 6h16M4 12h16M4 18h10" {...stroke} />}
       {name === 'back' && <Path d="M15 5l-7 7 7 7" {...stroke} />}
       {name === 'grip' &&
         [6, 12, 18].flatMap((cy) =>

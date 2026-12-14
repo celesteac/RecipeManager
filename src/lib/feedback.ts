@@ -45,6 +45,7 @@ export function pageLabel(path: string | undefined): string | null {
     chat: 'AI chat',
     support: 'Support the app',
     'feedback-inbox': 'Feedback inbox',
+    'my-feedback': 'Feedback you’ve sent',
   };
   return labels[first] ?? path;
 }
@@ -233,4 +234,33 @@ export async function downloadFeedbackSpreadsheet(reports: FeedbackReport[]): Pr
   a.download = `happy-recipes-feedback-${new Date().toISOString().slice(0, 10)}.xlsx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** Reports you sent yourself (even for the admin, who can read everyone's). */
+export async function loadMyFeedback(userId: string): Promise<FeedbackReport[]> {
+  const { data, error } = await supabase
+    .from('feedback')
+    .select('id, kind, message, page, user_agent, picture_path, created_at, done_at, profiles(display_name, username)')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as unknown as ReportRow[]).map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    message: r.message,
+    page: r.page,
+    device: deviceLabel(r.user_agent),
+    picturePath: r.picture_path,
+    createdAt: r.created_at,
+    doneAt: r.done_at,
+    name: r.profiles?.display_name || r.profiles?.username || 'You',
+    username: r.profiles?.username ?? null,
+  }));
+}
+
+/** How many reports you've sent, for the "Feedback you've sent" button. */
+export async function countMyFeedback(userId: string): Promise<number> {
+  const { count } = await supabase.from('feedback').select('id', { count: 'exact', head: true }).eq('user_id', userId);
+  return count ?? 0;
 }
